@@ -5,7 +5,7 @@ import { Button, Checkbox, Field, FieldGrid, Section, SectionTitle, Segmented, S
 import { CText } from './CText'
 import { LAYERS, voiceLead, type Layer, type Style } from './finder'
 import { PRACTICE, type PracticePlan } from './practice'
-import { progById, progIn } from './progressions'
+import { keyLabel, progById, progIn } from './progressions'
 import { reachWords, Voiced } from './ToolPages'
 import s from './Chords.module.css'
 
@@ -123,8 +123,7 @@ export function Practice({ chapter, plan: given }: { /** An id for remembering t
               </span>
             )}
             <button type="button" role="radio" aria-checked={k === key} className={cx(s.keyBtn, k === key && s.keyOn, played.includes(k) && s.keyDone)} onClick={() => setKey(k)}>
-              {k}
-              {p.minor ? 'm' : ''}
+              {keyLabel(p, k, true)}
               {played.includes(k) && <i aria-label="played">✓</i>}
             </button>
           </span>
@@ -132,8 +131,7 @@ export function Practice({ chapter, plan: given }: { /** An id for remembering t
       </div>
       <div className={s.keyActions}>
         <Button variant="ink" size="sm" onClick={mark}>
-          ✓ Played in {key}
-          {p.minor ? ' minor' : ''}: next key, up a fourth
+          ✓ Played in {keyLabel(p, key)}: next key, up a fourth
         </Button>
         <span className={s.pencil}>
           {played.length} of 12 keys with this progression and layout
@@ -147,7 +145,7 @@ export function Practice({ chapter, plan: given }: { /** An id for remembering t
           )}
         </span>
       </div>
-      <Voiced key={out.text} V={out.V} barsText={out.text} title={`${p.name} in ${key}${p.minor ? ' minor' : ''}`} pattern={pid.includes('blues') ? 'four' : pid === 'bossa' ? 'bossa' : 'split'} noKey />
+      <Voiced key={out.text} V={out.V} barsText={out.text} title={`${p.name} in ${keyLabel(p, key)}`} pattern={pid.includes('blues') ? 'four' : pid === 'bossa' ? 'bossa' : 'split'} noKey />
     </Section>
   )
 }

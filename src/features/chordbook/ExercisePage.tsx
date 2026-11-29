@@ -9,7 +9,7 @@ import { ChapterRef, CText } from '../chords/CText'
 import { LAYERS, voiceLead } from '../chords/finder'
 import { PATTERNS } from '../chords/patterns'
 import { asBells } from '../chords/Practice'
-import { progIn } from '../chords/progressions'
+import { keyLabel, progIn } from '../chords/progressions'
 import { PenKey } from '../chords/Shapes'
 import { reachWords, Voiced } from '../chords/ToolPages'
 import { bookProg, exerciseById, EXERCISES, KIND_NAME, keysOf, numberOf, ROUTES, UNITS, type Exercise } from './exercises'
@@ -63,7 +63,7 @@ function ExerciseView({ E }: { E: Exercise }) {
   const hidden = !!E.blind && shown !== key
   const done = P.done(E)
   const allKeys = keys.every((k) => played.includes(k))
-  const keyName = `${key}${p.minor ? ' minor' : ''}`
+  const keyName = keyLabel(p, key)
   const mark = () => {
     const ks = played.includes(key) ? played : [...played, key]
     P.update(E.id, { keys: ks, ...(keys.every((k) => ks.includes(k)) ? { done: true } : {}) })
@@ -135,7 +135,7 @@ function ExerciseView({ E }: { E: Exercise }) {
               begin at <b>{E.tempo[0]}</b>, move on at <b>{E.tempo[1]}</b> bpm
             </dd>
             <dt>Keys</dt>
-            <dd>{E.keys === 'one' ? `as written, in ${p.key}: the line itself goes through the roots` : `${keys.join(' → ')} (${ROUTES[E.keys].say})`}</dd>
+            <dd>{E.keys === 'one' ? `as written, in ${keyLabel(p, p.key)}` : `${keys.map((k) => keyLabel(p, k, true)).join(' → ')} (${ROUTES[E.keys].say})`}</dd>
           </dl>
           <ol className={c.steps}>
             {E.steps.map((t, i) => (
@@ -160,8 +160,7 @@ function ExerciseView({ E }: { E: Exercise }) {
                     </span>
                   )}
                   <button type="button" role="radio" aria-checked={k === key} className={cx(c.keyBtn, k === key && c.keyOn, played.includes(k) && c.keyDone)} onClick={() => setKey(k)}>
-                    {k}
-                    {p.minor ? 'm' : ''}
+                    {keyLabel(p, k, true)}
                     {played.includes(k) && <i aria-label="played">✓</i>}
                   </button>
                 </span>

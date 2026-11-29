@@ -9,28 +9,27 @@ export const HARMONY_PLANS: PracticePlan[] = [
   {
     task: 'The numbers stay, the names change. **Say the Roman numeral of each chord aloud** as you play, in every key: after twelve keys you know the progression as numbers, which is the only way it is worth knowing.',
     layers: ['root2', 'shell'],
-    progs: ['one-four', 'one-six-two-five'],
+    progs: ['one-four', 'dia-major-up', 'one-six-two-five'],
   },
   {
-    task: 'One root, every kind of seventh chord. **Say which note moved** from one chord to the next (the 7th, then the 3rd, then the 5th, then the 7th again). Then the same in the next key.',
-    layers: ['shell'],
-    progs: ['five-qualities', 'one-four'],
-    style: 'jump',
+    task: 'The kinds of seventh chord are not five things to learn on one root: they are what a scale gives when you stack thirds on each of its notes. Play the seven chords of the key and **say the numeral and the kind of each one** (I major 7, II minor 7 …). The order maj7, m7, m7, maj7, 7, m7, m7♭5 is the same in every major key. Then the minor key, and last the five kinds on one root, to compare them: **say which note moved**.',
+    layers: ['shell', 'grand', 'root2'],
+    progs: ['dia-major-up', 'dia-major-down', 'dia-major-thirds', 'dia-minor-up', 'five-qualities'],
   },
   {
-    task: 'Every chord of the key has a job ([[R4]]). **Say the job before you play the chord**: tonic, subdominant or dominant. In a new key the jobs do not move.',
+    task: 'Every chord of the key has a job ([[R4]]). **Say the job before you play the chord**: tonic, subdominant or dominant. Start with the seven chords up the scale, then in thirds: neighbours in thirds share three notes, which is why they can do the same job. In a new key the jobs do not move.',
     layers: ['shell', 'root2'],
-    progs: ['one-six-two-five', 'three-six-two-five', 'diatonic-fifths'],
+    progs: ['dia-major-up', 'dia-major-thirds', 'diatonic-fifths', 'one-six-two-five', 'three-six-two-five'],
   },
   {
     task: 'Four notes: the chord plus one tension on top. **Name the top note of each shape and say whether it is a tension you can hold** ([[R6]]). Switch the scale on in a neck\'s corner to see the passing notes.',
     layers: ['grand', 'rootless'],
-    progs: ['two-five', 'one-six-two-five'],
+    progs: ['dia-major-up', 'two-five', 'one-six-two-five'],
   },
   {
     task: 'Watch only the 3rd and the 7th. In falling fifths one of them stays and the other falls a step, every time ([[R3]]). **Say "stays" or "falls" for each voice** before each change.',
     layers: ['pair', 'shell'],
-    progs: ['two-five', 'cycle-doms', 'turnaround'],
+    progs: ['two-five', 'diatonic-fifths', 'cycle-doms', 'turnaround'],
   },
   {
     task: 'Find the tritone inside the dominant (its 3rd and ♭7) and **follow each of its two notes into the next chord**. Then the deceptive ending: the same tritone, a different landing.',
@@ -58,14 +57,14 @@ export const HARMONY_PLANS: PracticePlan[] = [
     progs: ['two-five', 'minor-two-five', 'subv', 'backdoor'],
   },
   {
-    task: 'Minor keys borrow a major 3rd for their V. **Listen for the one note that is not in the natural minor scale** (the 3rd of the V chord) and name it in every key.',
+    task: 'First the seven chords of natural minor, then of harmonic minor: **find the chords that changed, and the one note that changed them** (the 7th note of the scale, raised a half step). Then the key as jazz plays it, with the best chord for each job, and the cadences. In every key, name that raised note: it is the 3rd of the V chord.',
     layers: ['shell', 'grand'],
-    progs: ['minor-two-five', 'minor-turn', 'minor-blues', 'fifths'],
+    progs: ['dia-minor-up', 'dia-minor-harm', 'dia-minor-jazz', 'dia-minor-fifths', 'minor-two-five', 'minor-turn', 'minor-blues'],
   },
   {
-    task: 'A major key can borrow chords from its own minor. **Say which chords are borrowed** and which note of the major scale each one lowers.',
+    task: 'A major key can borrow chords from its own minor. Play the seven chords of the minor key on the same root first: those are the chords you can borrow. Then **say which chords are borrowed** and which note of the major scale each one lowers.',
     layers: ['shell', 'grand'],
-    progs: ['borrowed-iv', 'backdoor', 'ladybird'],
+    progs: ['dia-minor-up', 'borrowed-iv', 'backdoor', 'ladybird'],
   },
   {
     task: 'A diminished chord is a dominant ♭9 without its root. **For each one, say the dominant it stands for** and the chord it leads to; its root is a half step under that chord.',
@@ -90,7 +89,7 @@ export const HARMONY_PLANS: PracticePlan[] = [
   {
     task: 'One progression, four kinds of voicing. **Change the voicing, not the chords**: rootless, the four-string grid, fourths, then four-note chords, and listen to what each one does to the same harmony.',
     layers: ['rootless', 'grid', 'quartal', 'grand'],
-    progs: ['two-five', 'turnaround', 'modal'],
+    progs: ['two-five', 'diatonic-fifths', 'turnaround', 'modal'],
   },
   {
     task: 'Each progression here is a reharmonization of a plainer one. **Play the plain version first** (I – VI – II – V in the key), then the changed one, and name the technique used on each chord.',

@@ -65,6 +65,15 @@ export const PROGS: Prog[] = [
   { id: 'bossa', name: 'I – II7 – II – ♭II7 (bossa)', bars: 'Cmaj7 | D7 | Dm7 | D♭7', key: 'C' },
   { id: 'rhythm-a', name: 'Rhythm changes, first four bars', bars: 'Cmaj7 A7 | Dm7 G7 | Em7 A7 | Dm7 G7', key: 'C' },
   { id: 'ladybird', name: 'Major 7ths in a turnaround', bars: 'Cmaj7 E♭maj7 | A♭maj7 D♭maj7 | Cmaj7 E♭maj7 | A♭maj7 D♭maj7', key: 'C' },
+  // the chords of a key, in order: every kind of seventh chord where the scale puts it
+  { id: 'dia-major-up', name: 'The seven chords of a major key, up the scale', bars: 'Cmaj7 | Dm7 | Em7 | Fmaj7 | G7 | Am7 | Bm7♭5 | Cmaj7', key: 'C' },
+  { id: 'dia-major-down', name: 'The seven chords of a major key, down the scale', bars: 'Cmaj7 | Bm7♭5 | Am7 | G7 | Fmaj7 | Em7 | Dm7 | Cmaj7', key: 'C' },
+  { id: 'dia-major-thirds', name: 'A major key in thirds: each chord shares three notes with the next', bars: 'Cmaj7 | Em7 | G7 | Bm7♭5 | Dm7 | Fmaj7 | Am7 | Cmaj7', key: 'C' },
+  { id: 'dia-major-triads', name: 'The seven triads of a major key', bars: 'C | Dm | Em | F | G | Am | B° | C', key: 'C' },
+  { id: 'dia-minor-up', name: 'The seven chords of a natural minor key', bars: 'Cm7 | Dm7♭5 | E♭maj7 | Fm7 | Gm7 | A♭maj7 | B♭7 | Cm7', key: 'C', minor: true },
+  { id: 'dia-minor-harm', name: 'The seven chords of harmonic minor', bars: 'CmMaj7 | Dm7♭5 | E♭maj7♯5 | Fm7 | G7 | A♭maj7 | B°7 | CmMaj7', key: 'C', minor: true },
+  { id: 'dia-minor-jazz', name: 'A minor key as jazz plays it: the best chord for each job', bars: 'Cm6 | Dm7♭5 | E♭maj7 | Fm7 | G7 | A♭maj7 | B°7 | Cm6', key: 'C', minor: true },
+  { id: 'dia-minor-fifths', name: 'A minor key in falling fifths', bars: 'Cm7 | Fm7 | B♭7 | E♭maj7 | A♭maj7 | Dm7♭5 | G7 | Cm6', key: 'C', minor: true },
   // from the harmony lessons
   { id: 'five-qualities', name: 'One root, five kinds of seventh chord', bars: 'Cmaj7 | C7 | Cm7 | Cm7♭5 | C°7 | C°7', key: 'C' },
   { id: 'diatonic-fifths', name: 'The seven chords of the key, in falling fifths', bars: 'Cmaj7 | Fmaj7 | Bm7♭5 | Em7 | Am7 | Dm7 | G7 | Cmaj7', key: 'C' },
@@ -78,6 +87,14 @@ export const PROGS: Prog[] = [
 
 export const progById = (id: string) => PROGS.find((p) => p.id === id)
 
+/**
+ * The key as it is written. A minor key on D♭ or A♭ would need double flats (F♭maj7, B𝄫7): musicians write those two
+ * keys as C♯ minor and G♯ minor, and so does this.
+ */
+export const writtenKey = (p: Prog, key: string) => (p.minor ? ({ 'D♭': 'C♯', 'A♭': 'G♯' } as Record<string, string>)[key] ?? key : key)
+/** "C♯ minor", "F": the key of a progression, named. `short` gives "C♯m". */
+export const keyLabel = (p: Prog, key: string, short = false) => writtenKey(p, key) + (p.minor ? (short ? 'm' : ' minor') : '')
+
 /** The progression's bars in another key, as chord symbols. */
 export function progIn(p: Prog, key: string): string[][] {
   return p.bars.split('|').map((b) =>
@@ -85,7 +102,7 @@ export function progIn(p: Prog, key: string): string[][] {
       .trim()
       .split(/\s+/)
       .filter(Boolean)
-      .map((s) => transpose(s, p.key, key)),
+      .map((s) => transpose(s, p.key, writtenKey(p, key))),
   )
 }
 

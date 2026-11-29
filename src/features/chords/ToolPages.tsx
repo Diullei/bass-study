@@ -7,7 +7,7 @@ import { fingerText, handOf, useFingers } from './fingers'
 import { fingerings, reachAt, type HandSize } from '../../theory/fingering'
 import { find, LAYERS, TOP_FRET, voiceLead, type DomColour, type Layer } from './finder'
 import type { PatternId } from './patterns'
-import { KEYS, progById, progIn, PROGS, TESTS } from './progressions'
+import { keyLabel, KEYS, progById, progIn, PROGS, TESTS } from './progressions'
 import { info } from './render'
 import { progressionScales } from './scales'
 import { PenKey, Progression, ShapeCard } from './Shapes'
@@ -155,7 +155,7 @@ export function GeneratorPage() {
           </Field>
           {pid !== 'custom' && (
             <Field label="Key">
-              <Select value={key} options={KEYS.map((k) => ({ value: k, label: k + (p?.minor ? ' minor' : '') }))} onChange={setKey} />
+              <Select value={key} options={KEYS.map((k) => ({ value: k, label: p ? keyLabel(p, k) : k }))} onChange={setKey} />
             </Field>
           )}
           <Field label="Layer">
@@ -181,7 +181,7 @@ export function GeneratorPage() {
         {typeof parsed === 'string' ? (
           <p className={s.errors}>{parsed}</p>
         ) : (
-          <Voiced key={parsed.text} V={parsed.V} barsText={parsed.text} title={pid === 'custom' ? 'Your progression' : `${p!.name} in ${key}`} pattern={pid.includes('blues') ? 'four' : 'split'} />
+          <Voiced key={parsed.text} V={parsed.V} barsText={parsed.text} title={pid === 'custom' ? 'Your progression' : `${p!.name} in ${keyLabel(p!, key)}`} pattern={pid.includes('blues') ? 'four' : 'split'} />
         )}
       </Section>
     </Page>
