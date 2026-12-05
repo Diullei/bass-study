@@ -134,13 +134,16 @@ export function fingerings(notes: FNote[], hand: HandSize = 'average'): Fingerin
       // a finger that only touches would damp any other note under it
       if (touch && idx.some((n) => n.str > from && n.str < to && !g.includes(n))) ok = false
       if (openStrings.some((s) => s > from && s < to)) ok = false
-      // a flat finger 2, 3 or 4 holds up to four strings; only the index makes a full barre
-      if (!touch && f > 1 && to - from > 3) ok = false
+      // how many strings a finger can press flat: the index all of them; the ring finger three; the middle and the
+      // little finger only two neighbours (the little finger is short and weak, the middle finger arches by nature)
+      if (!touch && to - from > [0, 9, 1, 2, 1][f]) ok = false
       // a flat finger lies over every string from its tip to the G string. A higher string that must sound
       // a lower fret (or ring open) is only possible if the finger bends back to clear it: hard, and rare.
       // The same holds for a harmonic on a higher string: it needs its string free of any finger. And a finger that
       // only touches would damp every other note it lies over.
       const over = notes.some((n) => n.str > to && (n.fret < g[0].fret || n.harm || (touch && n.fret > 0)))
+      // bending a flat finger back over a string it must not press: only the index does it, and it is hard
+      if (over && !touch && f > 1) ok = false
       if (over) cost += 1.3
       barres.push({ finger: f, fret: g[0].fret, from, to, ...(over ? { bent: true } : {}) })
       // the index is the natural barre; the ring finger the natural flat finger; middle and little are weaker flat
@@ -164,7 +167,19 @@ export function fingerings(notes: FNote[], hand: HandSize = 'average'): Fingerin
         // fingers do not cross: a higher finger is never on a lower fret
         if (hi.fret < lo.fret) ok = false
         const d = Math.hypot(hi.x - lo.x, hi.y - lo.y)
-        const limit = REACH[`${lo.f}-${hi.f}`] * k
+        let limit = REACH[`${lo.f}-${hi.f}`] * k
+        // a finger pressing flat is stretched out already: it reaches less (the index barre is the exception)
+        if ((lo.flat && lo.f > 1 && !lo.harm) || (hi.flat && hi.f > 1 && !hi.harm)) limit *= 0.9
+        // the reversed diagonal: the higher finger on a lower string, further up the neck (index on the G string,
+        // little finger on the E string four frets higher). The fingers fan the wrong way and the wrist has to turn:
+        // the more strings between them, and the more frets, the shorter the reach. Two frets across the neck is a
+        // known grip (the ♯11 on top of a shell); four frets across the whole neck is out of reach for any hand.
+        const across = lo.str - hi.str
+        if (across > 0 && hi.fret > lo.fret) {
+          const frets = hi.fret - lo.fret
+          limit *= Math.max(0.6, 1 - 0.05 * across - 0.03 * across * Math.max(0, frets - 2))
+          cost += 0.25 * across
+        }
         const r = d / limit
         if (r > 1) ok = false
         stretch = Math.max(stretch, r)

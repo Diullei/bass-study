@@ -518,7 +518,7 @@ export const CHAPTERS_2: Chapter[] = [
       {
         t: 'shapes',
         rows: ['Dm11 | x-x-15-15-14 | top three notes: ♭7 ♭3 5', 'Dm11 | x-15-15-15-14 | top four', 'Dm11 | 15-15-15-15-14 | all five: D G C F A'],
-        caption: 'The five-note grip needs a ring-finger barre at fret 15 with finger 1 at G‑14, and its lowest fourths are below the clear zone ([[Law2]]). Treat it as a special effect, rolled slowly. The three- and four-note versions are the everyday ones. These are the second chord of the tune\'s famous two-chord figure; slide any of them up two frets for the first (E A D G B).',
+        caption: 'The five-note grip is not one grip: four notes at fret 15 and the top one a fret lower would need a flat finger bent back over the G string. Play the root first, let it ring, then the four-note version ([[Law5]]); its lowest fourths are below the clear zone anyway ([[Law2]]). Treat it as a special effect, rolled slowly. The three- and four-note versions are the everyday ones. These are the second chord of the tune\'s famous two-chord figure; slide any of them up two frets for the first (E A D G B).',
       },
       {
         t: 'along',

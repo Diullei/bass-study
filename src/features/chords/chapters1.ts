@@ -941,7 +941,7 @@ export const CHAPTERS_1: Chapter[] = [
         rows: [
           "Gmaj7 | 8-x-9-9-7 | top = 5",
           "Gmaj13 | 8-x-9-9-9 | top = 13: one flat finger across three strings",
-          "Gmaj7♯11 | 8-x-9-9-6 | top = ♯11: the Lydian sound",
+          "Gmaj7♯11 | 8-x-9-9-6 | top = ♯11: the Lydian sound, a reach across the whole neck",
           "G7 | 8-x-8-9-7 | top = 5",
           "G13 | 8-x-8-9-9 | top = 13",
           "G7♭13 | 8-x-8-9-8 | top = ♭13",
@@ -950,7 +950,7 @@ export const CHAPTERS_1: Chapter[] = [
           "Gm13 | 8-x-8-8-9 | top = 13: the Dorian sound",
           "Gm7♭5 | 8-x-8-8-6 | top = ♭5: the full half-diminished chord",
         ],
-        caption: "Ten chords, and you learned none of them: three shells you had, times a top note you can calculate.",
+        caption: "Ten chords, and you learned none of them: three shells you had, times a top note you can calculate. The three with the top note two frets back (♯11, ♭5) put the index on the G string and the other fingers higher up on the low strings: the hand fans the wrong way. Play the root first and let it ring, then the rest ([[Law5]]), or take the ♯11 from Grand B.",
       },
       { t: "h", text: "Grand B: root on the E string (R – 3 – 7 – top)" },
       {
