@@ -16,6 +16,10 @@ import { BookRoutes } from './features/chordbook/BookRoutes'
 import { BookSummary } from './features/chordbook/BookSummary'
 import { EXERCISES } from './features/chordbook/exercises'
 import { BOOK_PATH } from './features/chordbook/paths'
+import { StudiesRoutes } from './features/studies/StudiesRoutes'
+import { StudiesSummary } from './features/studies/StudiesSummary'
+import { STUDIES } from './features/studies/studies'
+import { STUDIES_PATH } from './features/studies/paths'
 import { PENT_PATH } from './features/pentatonics/paths'
 import { PentRoutes } from './features/pentatonics/PentRoutes'
 import { PentSummary } from './features/pentatonics/PentSummary'
@@ -115,5 +119,17 @@ export const SECTIONS: NotebookSection[] = [
     meta: `${EXERCISES.length} exercises`,
     tab: 'var(--tab-teal)',
     tabLabel: 'Exercises',
+  },
+  {
+    id: 'studies',
+    title: 'Progression Studies',
+    blurb:
+      'Short and practical: real progressions with one voicing each, a diagram for every chord, a play-along, and one click to the next key. Each study links to the chapter of the chord method that explains it.',
+    path: STUDIES_PATH,
+    routes: <StudiesRoutes />,
+    Summary: StudiesSummary,
+    meta: `${STUDIES.length} studies`,
+    tab: 'var(--tab-sand)',
+    tabLabel: 'Studies',
   },
 ]

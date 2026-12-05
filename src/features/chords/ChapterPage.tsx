@@ -9,6 +9,8 @@ import { Link } from 'react-router'
 import { exercisesFor, numberOf } from '../chordbook/exercises'
 import { exercisePath } from '../chordbook/paths'
 import { useBookProgress } from '../chordbook/progress'
+import { STUDIES } from '../studies/studies'
+import { studyPath } from '../studies/paths'
 import B from '../chordbook/Book.module.css'
 import { Practice } from './Practice'
 import { chapterById, CHAPTERS, PARTS } from './chapters'
@@ -43,6 +45,7 @@ function ChapterView({ C }: { C: Chapter }) {
   const links = linksIn(C)
   const book = useBookProgress()
   const exercises = exercisesFor(C.id)
+  const studies = STUDIES.filter((x) => x.ch.includes(C.id))
   const groups: OptionGroup[] = PARTS.map((p, pi) => ({
     label: `Part ${pi} · ${p}`,
     options: CHAPTERS.map((x, i) => ({ x, i }))
@@ -115,6 +118,20 @@ function ChapterView({ C }: { C: Chapter }) {
           </Section>
         )}
         <Practice key={C.id} chapter={C.id} />
+        {studies.length > 0 && (
+          <Section>
+            <SectionTitle>Progression studies</SectionTitle>
+            <ul className={B.inBook}>
+              {studies.map((x) => (
+                <li key={x.id}>
+                  <Link to={studyPath(x.id)}>
+                    {STUDIES.indexOf(x) + 1}. {x.title}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </Section>
+        )}
         {exercises.length > 0 && (
           <Section>
             <SectionTitle>In the exercise book</SectionTitle>

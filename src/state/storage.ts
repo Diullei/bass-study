@@ -41,6 +41,9 @@ export const KEYS = {
   /** Chord exercise book: per-exercise progress (keys played, done), and the last exercise opened. */
   bookProgress: 'bs.chordbook.progress',
   bookCurrent: 'bs.chordbook.current',
+  /** Progression studies: the keys played per study, and the last study opened. */
+  studies: 'bs.studies',
+  studiesCurrent: 'bs.studies.current',
   /** Widgets: whether the metronome is open and on which tab; the interval ruler's state and place. */
   metroOpen: 'bm2.metroOpen',
   metroTab: 'bm2.metroTab',

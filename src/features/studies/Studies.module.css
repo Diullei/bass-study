@@ -1,0 +1,84 @@
+/* what to do, in three short lines */
+.brief {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px var(--sp-4);
+  margin: var(--sp-2) 0 0;
+  font-size: var(--fs-md);
+}
+.brief dt {
+  font: 700 var(--fs-sm) var(--font-hand);
+  color: var(--pencil);
+  padding-top: 3px;
+}
+.brief dd {
+  margin: 0;
+  min-width: 0;
+}
+.pencil {
+  font: 400 var(--fs-sm) var(--font-hand);
+  color: var(--pencil);
+}
+.how {
+  margin: var(--sp-3) 0 0;
+  color: var(--ink-soft);
+}
+/* the key: one control, always in the same place */
+.keyBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) var(--sp-3);
+}
+.keyDots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: var(--sp-2);
+}
+.keyDot {
+  min-width: 34px;
+  padding: 2px 6px;
+  font: 400 var(--fs-sm) var(--font-hand);
+  color: var(--pencil);
+  background: none;
+  border: 1.5px dashed var(--pencil-light);
+  border-radius: var(--wobble-2);
+  cursor: pointer;
+}
+.keyDotOn {
+  color: var(--ink);
+  border: 2px solid var(--ink);
+  font-weight: 700;
+}
+.keyDotDone {
+  border-style: solid;
+  border-color: var(--green-pen);
+  color: var(--green-pen);
+}
+/* the chord chart: bars between bar lines */
+.chart {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 0;
+  margin: 0 0 var(--sp-3);
+  font: 700 var(--fs-lg) var(--font-hand);
+  color: var(--ink);
+}
+.bar {
+  padding: 0 14px;
+  border-left: 2px solid var(--ink-soft);
+  white-space: pre;
+}
+.bar:last-child {
+  border-right: 2px solid var(--ink-soft);
+}
+.nav {
+  display: flex;
+  justify-content: flex-end;
+}
+@media (max-width: 640px) {
+  .brief {
+    grid-template-columns: 1fr;
+  }
+}

@@ -3,6 +3,8 @@ import { FactList, IndexEntry, IndexList, Lead, Notebook, PageTitle, Section, Se
 import { NotebookHeader } from '../shell/NotebookHeader'
 import { EXERCISES } from '../chordbook/exercises'
 import { BOOK_PATH } from '../chordbook/paths'
+import { STUDIES } from '../studies/studies'
+import { STUDIES_PATH } from '../studies/paths'
 import { BlockView } from './Blocks'
 import { CHAPTERS, PART_WEEKS, PARTS } from './chapters'
 import { CText } from './CText'
@@ -157,6 +159,9 @@ export function ChordsHome() {
         <Section>
           <SectionTitle>Tools</SectionTitle>
           <IndexList>
+            <IndexEntry number="✎" title={<Link to={STUDIES_PATH}>Progression Studies</Link>} meta={`${STUDIES.length} studies`}>
+              <p>The short way to practise: real progressions, one voicing each, a diagram per chord, a play-along and every key.</p>
+            </IndexEntry>
             <IndexEntry number="✎" title={<Link to={BOOK_PATH}>Chord Exercise Book</Link>} meta={`${EXERCISES.length} exercises`}>
               <p>The practice book of this method: numbered exercises from easy to advanced. Every chapter lists its exercises at the end.</p>
             </IndexEntry>
