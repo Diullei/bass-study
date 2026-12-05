@@ -1,4 +1,5 @@
 import { Fretboard, type FretBand, type FretBarre, type FretDot, type FretHand } from './Fretboard'
+import { INST } from '../theory/instrument'
 
 export interface ChordShapeProps {
   /** Frets low string to high, e.g. "x-8-x-9-9"; "0" open, "h7" a harmonic over fret 7, "a9" an artificial harmonic on the note fretted at 9. */
@@ -37,7 +38,6 @@ export interface ChordShapeProps {
   className?: string
 }
 
-const OPEN = [23, 28, 33, 38, 43]
 
 /** Fret tokens → sounding notes: { str, fret, harmonic }. */
 export function shapeDots(shape: string) {
@@ -57,7 +57,9 @@ export function shapeDots(shape: string) {
  */
 export function ChordShape({ shape, labels, pens, roots, active = [], fingers, barres, hand, bands, onNote, picked, warn, fill, lefty, minFrets = 4, className }: ChordShapeProps) {
   const toks = shape.split('-')
-  const strings = toks.length === 4 ? 4 : 5
+  const strings = toks.length
+  // the pitch of each string, for the scale around the shape: the current bass when the shape is written for it
+  const open = strings === INST.open.length ? INST.open : null
   const notes = shapeDots(shape)
   const frets = notes.filter((n) => n.fret > 0).map((n) => n.fret)
   const hasOpen = notes.some((n) => !n.harmonic && n.fret === 0)
@@ -85,11 +87,11 @@ export function ChordShape({ shape, labels, pens, roots, active = [], fingers, b
     picked: picked === i,
     warn: warn?.includes(i),
   }))
-  if (fill && strings === 5) {
+  if (fill && open) {
     const taken = new Set(notes.map((n) => `${n.str}:${n.fret}`))
-    for (let str = 0; str < 5; str++)
+    for (let str = 0; str < strings; str++)
       for (let f = from === 0 ? 0 : from; f <= to; f++) {
-        const g = fill[(OPEN[str] + f) % 12]
+        const g = fill[(open[str] + f) % 12]
         if (g && !taken.has(`${str}:${f}`)) dots.push({ str, fret: f, label: g.label, pen: g.pen, root: g.root, dashed: g.dashed, ghost: true })
       }
   }

@@ -3,6 +3,7 @@ import { seeded, type Rng } from '../../../theory/random'
 import { spellIn } from '../harmony'
 import type { IdeaChord, IdeaNote, IdeaSettings, Layers, LogLine } from '../model'
 import type { Key } from '../../../theory/keys'
+import { INST } from '../../../theory/instrument'
 
 export interface Phrase {
   start: number
@@ -68,7 +69,7 @@ export function makeCtx(S: IdeaSettings, K: Key, chords: IdeaChord[]): Ctx {
     chords,
     bars,
     T,
-    lo: S.five ? 23 : 28,
+    lo: INST.open[0],
     hi: 60,
     log: [],
     lastSym: null,

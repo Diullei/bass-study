@@ -17,13 +17,21 @@ import { ChordShape } from '../../notation/ChordShape'
 import { ShapeRef } from '../../notation/ShapeRef'
 import type { Check } from '../harmony/types'
 import type { CBlock } from './types'
-import { BANDS, HARM, LIMITS, MAP_NAME, OPEN, pitchName, STRING_NAMES } from './voicing'
+import { BANDS, fourthsBetween, fretFor, gap, HARM, LIMITS, MAP_NAME, OPEN, pitchName, STRING_NAMES } from './voicing'
+import { refString } from './retune'
 import s from './Chords.module.css'
+import { INST } from '../../theory/instrument'
 
 // ───────────── Chapter 1: the map ─────────────
 
 const ROOT = 36 // C2 at E‑8
 const TOP = 48 // C3 at G‑5: the note you hold, for the map backwards
+
+/** A note of the map's picture on the current bass: the string, and the fret that sounds the pitch (an octave up if the string cannot reach it). */
+const placeOn = (str: number, midi: number) => {
+  const f = fretFor(str, midi) ?? fretFor(str, midi + 12) ?? 0
+  return { str, fret: f }
+}
 
 /**
  * The interval map, computed from Law 1. Every cell is 5 × strings + frets; click it to hear it.
@@ -32,7 +40,8 @@ const TOP = 48 // C3 at G‑5: the note you hold, for the map backwards
  */
 function MapBlock({ down = false }: { down?: boolean }) {
   const P = useClip<string>()
-  const [pick, setPick] = useState<[number, number] | null>(down ? [2, 0] : [3, 1])
+  const N = OPEN.length
+  const [pick, setPick] = useState<[number, number] | null>(down ? [2, 0] : [Math.min(3, N - 1), 1])
   // fret moves, in the order a player reads them across the neck
   const offs = down ? [2, 1, 0, -1, -2, -3] : [-2, -1, 0, 1, 2, 3]
   const ivOf = (su: number, f: number) => (down ? 5 * su - f : 5 * su + f)
@@ -60,7 +69,7 @@ function MapBlock({ down = false }: { down?: boolean }) {
             </tr>
           </thead>
           <tbody>
-            {[1, 2, 3, 4].map((su) => (
+            {[1, 2, 3, 4].filter((su) => su < N).map((su) => (
               <tr key={su}>
                 <th>{su}</th>
                 {offs.map((f) => {
@@ -84,49 +93,59 @@ function MapBlock({ down = false }: { down?: boolean }) {
           </tbody>
         </table>
       </div>
-      {pick && (
-        <>
-          <div className={s.mapBoard}>
-            {down ? (
+      {pick && (() => {
+        const [su, f] = pick
+        const iv = ivOf(su, f)
+        // the picture is on the current bass: the root on the E string when there are enough strings above it
+        const rStr = down ? N - 1 - su : Math.max(0, Math.min(refString(1), N - 1 - su))
+        const held = down ? placeOn(N - 1, TOP) : placeOn(rStr, ROOT)
+        const other = down ? placeOn(rStr, TOP - iv) : placeOn(rStr + su, ROOT + iv)
+        const lo = Math.max(1, Math.min(held.fret, other.fret) - 1)
+        const hi = Math.max(held.fret, other.fret, lo + 4) + 1
+        const law = fourthsBetween(rStr, down ? N - 1 : rStr + su)
+        const df = other.fret - held.fret
+        const real = down ? -df : df
+        const fretsSaid = real === 0 ? 'at the same fret' : `${Math.abs(real)} fret${Math.abs(real) > 1 ? 's' : ''} ${real > 0 ? 'forward' : 'back'}`
+        const label = name(iv).split(' ')[0]
+        return (
+          <>
+            <div className={s.mapBoard}>
               <Fretboard
-                strings={5}
-                from={1}
-                to={9}
+                strings={N}
+                from={lo}
+                to={hi}
                 allNumbers
-                dots={[
-                  { str: 4, fret: 5, label: name(ivOf(pick[0], pick[1])).split(' ')[0], pen: 'pen-green' },
-                  { str: 4 - pick[0], fret: 5 + pick[1], label: 'R', root: true, active: P.playing },
-                ]}
+                dots={
+                  down
+                    ? [
+                        { ...held, label, pen: 'pen-green' },
+                        { ...other, label: 'R', root: true, active: P.playing },
+                      ]
+                    : [
+                        { ...held, label: 'R', root: true },
+                        { ...other, label, pen: 'pen-green', active: P.playing },
+                      ]
+                }
               />
-            ) : (
-              <Fretboard
-                strings={5}
-                from={5}
-                to={12}
-                allNumbers
-                dots={[
-                  { str: 1, fret: 8, label: 'R', root: true },
-                  { str: 1 + pick[0], fret: 8 + pick[1], label: name(ivOf(pick[0], pick[1])).split(' ')[0], pen: 'pen-green', active: P.playing },
-                ]}
-              />
-            )}
-          </div>
-          <p className={s.caption}>
-            {down ? (
-              <>
-                From your note, C at <FretRef string="G" fret={5} />: {pick[0]} string{pick[0] > 1 ? 's' : ''} down {words(pick[1])} is 5 × {pick[0]}{pick[1] === 0 ? '' : ` ${pick[1] > 0 ? '−' : '+'} ${Math.abs(pick[1])}`} ={' '}
-                <b>{ivOf(pick[0], pick[1])} semitones below</b>. So if your note is the {name(ivOf(pick[0], pick[1]))}, the root is there. Click any cell to hear your note, then the
-                root.
-              </>
-            ) : (
-              <>
-                From C at <FretRef string="E" fret={8} />: {pick[0]} string{pick[0] > 1 ? 's' : ''} up {words(pick[1])} is 5 × {pick[0]}{pick[1] === 0 ? '' : ` ${pick[1] > 0 ? '+' : '−'} ${Math.abs(pick[1])}`} ={' '}
-                <b>{ivOf(pick[0], pick[1])} semitones</b>: the {name(ivOf(pick[0], pick[1]))}. Click any cell to hear it.
-              </>
-            )}
-          </p>
-        </>
-      )}
+            </div>
+            <p className={s.caption}>
+              {down ? (
+                <>
+                  From your note, C at <FretRef string={STRING_NAMES[held.str]} fret={held.fret} />: {su} string{su > 1 ? 's' : ''} down {law ? words(f) : fretsSaid} is{' '}
+                  {law ? `5 × ${su}${f === 0 ? '' : ` ${f > 0 ? '−' : '+'} ${Math.abs(f)}`}` : `${gap(rStr, N - 1)} ${real >= 0 ? '−' : '+'} ${Math.abs(real)}`} = <b>{iv} semitones below</b>. So if your note is the {name(iv)}, the root is there.
+                  {!law && <> On your tuning those strings are {gap(rStr, N - 1)} half steps apart, not {5 * su}, so the place moves.</>} Click any cell to hear your note, then the root.
+                </>
+              ) : (
+                <>
+                  From C at <FretRef string={STRING_NAMES[held.str]} fret={held.fret} />: {su} string{su > 1 ? 's' : ''} up {law ? words(f) : fretsSaid} is{' '}
+                  {law ? `5 × ${su}${f === 0 ? '' : ` ${f > 0 ? '+' : '−'} ${Math.abs(f)}`}` : `${gap(rStr, rStr + su)} ${real >= 0 ? '+' : '−'} ${Math.abs(real)}`} = <b>{iv} semitones</b>: the {name(iv)}.
+                  {!law && <> On your tuning those strings are {gap(rStr, rStr + su)} half steps apart, not {5 * su}, so the place moves.</>} Click any cell to hear it.
+                </>
+              )}
+            </p>
+          </>
+        )
+      })()}
     </figure>
   )
 }
@@ -166,8 +185,11 @@ function place(rs: number, rf: number, ts: number, iv: number, hand: 'average' |
  * and says which the hand can hold (measured by the fingering model).
  */
 function ReachBlock({ root = 'C', string = 1, degree = '13' }: { root?: string; string?: number; degree?: string }) {
+  const N = OPEN.length
+  // the root strings: every string with at least two strings above it (the string the method names, moved to this bass)
+  const rootStrings = [...Array(Math.max(1, N - 2)).keys()]
   const [r, setR] = useState(root)
-  const [rs, setRs] = useState(string)
+  const [rs, setRs] = useState(Math.min(refString(string), rootStrings.length - 1))
   const [deg, setDeg] = useState(degree)
   const F = useFingers()
   const P = useClip<string>()
@@ -179,19 +201,21 @@ function ReachBlock({ root = 'C', string = 1, degree = '13' }: { root?: string; 
   if (rf === 0) rf = 12
   const rootMidi = OPEN[rs] + rf
   const say = (p: Place) => `${p.su} string${p.su > 1 ? 's' : ''} up, ${p.df === 0 ? 'same fret' : `${Math.abs(p.df)} fret${Math.abs(p.df) > 1 ? 's' : ''} ${p.df > 0 ? 'forward' : 'back'}`}`
-  const math = (p: Place) => `5 × ${p.su}${p.df === 0 ? '' : ` ${p.df > 0 ? '+' : '−'} ${Math.abs(p.df)}`} = ${p.iv}`
+  // Law 1 where the strings are fourths; on another tuning, the real distance between the open strings
+  const strs = (p: Place) => (fourthsBetween(p.rs, p.ts) ? `5 × ${p.su}` : `${gap(p.rs, p.ts)}`)
+  const math = (p: Place) => `${strs(p)}${p.df === 0 ? '' : ` ${p.df > 0 ? '+' : '−'} ${Math.abs(p.df)}`} = ${p.iv}`
   const allOn = (s: number, f: number, interval: number) =>
-    [1, 2, 3, 4].map((su) => (s + su <= 4 ? place(s, f, s + su, interval, F.hand) : null)).filter((x): x is Place => !!x)
+    [1, 2, 3, 4, 5].map((su) => (s + su <= N - 1 ? place(s, f, s + su, interval, F.hand) : null)).filter((x): x is Place => !!x)
   // 1. from the root as it is
   const here = allOn(rs, rf, iv)
   const hereOk = here.filter((p) => p.reach !== 'far')
   // 2. the same root pitch on the other strings ("buy a string")
-  const moved = [0, 1, 2]
+  const moved = rootStrings
     .filter((s) => s !== rs && fretOn(s, rootMidi) >= 1 && fretOn(s, rootMidi) <= 17)
     .flatMap((s) => allOn(s, fretOn(s, rootMidi), iv))
     .filter((p) => p.reach !== 'far')
   // 3. the degree an octave lower (the same note name)
-  const lower = iv > 12 ? [...allOn(rs, rf, iv - 12), ...[0, 1, 2].filter((s) => s !== rs && fretOn(s, rootMidi) >= 1 && fretOn(s, rootMidi) <= 17).flatMap((s) => allOn(s, fretOn(s, rootMidi), iv - 12))].filter((p) => p.reach !== 'far') : []
+  const lower = iv > 12 ? [...allOn(rs, rf, iv - 12), ...rootStrings.filter((s) => s !== rs && fretOn(s, rootMidi) >= 1 && fretOn(s, rootMidi) <= 17).flatMap((s) => allOn(s, fretOn(s, rootMidi), iv - 12))].filter((p) => p.reach !== 'far') : []
   // easiest first
   const easy = (a: Place, b: Place) => Math.abs(a.df) - Math.abs(b.df)
   hereOk.sort(easy)
@@ -201,7 +225,7 @@ function ReachBlock({ root = 'C', string = 1, degree = '13' }: { root?: string; 
   const hear = (p: Place) =>
     P.once([{ notes: [{ t: 0, midi: OPEN[p.rs] + p.rf, dur: 2.6 }, { t: 1, midi: OPEN[p.ts] + p.tf, dur: 1.6 }], cues: [{ t: 0, v: `${p.rs}${p.rf}${p.ts}${p.tf}` }], beats: 3 }], 90)
   const Card = ({ p, label }: { p: Place; label: string }) => {
-    const toks = ['x', 'x', 'x', 'x', 'x']
+    const toks = OPEN.map(() => 'x')
     toks[p.rs] = String(p.rf)
     toks[p.ts] = String(p.tf)
     const f = p.tf > 0 ? fingerings([{ str: p.rs, fret: p.rf }, { str: p.ts, fret: p.tf }], F.hand)[0] : null
@@ -233,19 +257,19 @@ function ReachBlock({ root = 'C', string = 1, degree = '13' }: { root?: string; 
           <Select value={r} options={REACH_ROOTS.map((x) => ({ value: x, label: x }))} onChange={setR} />
         </Field>
         <Field label="Root on the">
-          <Segmented label="Root string" value={rs} options={[0, 1, 2].map((x) => ({ value: x, label: `${STRING_NAMES[x]} string` }))} onChange={setRs} />
+          <Segmented label="Root string" value={rs} options={rootStrings.map((x) => ({ value: x, label: `${STRING_NAMES[x]} string` }))} onChange={setRs} />
         </Field>
         <Field label="You want the">
           <Select value={deg} options={REACH_DEGS.map(([d, n]) => ({ value: d, label: `${d} · ${n} semitones` }))} onChange={setDeg} />
         </Field>
       </FieldGrid>
       <p className={s.para}>
-        The root {r} is at <FretRef string={STRING_NAMES[rs]} fret={rf} />, with {4 - rs} string{4 - rs > 1 ? 's' : ''} above it. The {short} is <b>{iv} semitones</b> up.{' '}
+        The root {r} is at <FretRef string={STRING_NAMES[rs]} fret={rf} />, with {N - 1 - rs} string{N - 1 - rs > 1 ? 's' : ''} above it. The {short} is <b>{iv} semitones</b> up.{' '}
         {hereOk.length > 0 ? (
           <>It fits as it is:</>
         ) : best ? (
           <>
-            The most the strings give is 5 × {best.su} = {5 * best.su}, which leaves <b>{best.df > 0 ? '+' : '−'}{Math.abs(best.df)} frets</b> (<FretRef string={STRING_NAMES[best.ts]} fret={best.tf} />): out of reach for one hand. Law 1 has three ways out.
+            The most the strings give is {strs(best)} = {gap(best.rs, best.ts)}, which leaves <b>{best.df > 0 ? '+' : '−'}{Math.abs(best.df)} frets</b> (<FretRef string={STRING_NAMES[best.ts]} fret={best.tf} />): out of reach for one hand. Law 1 has three ways out.
           </>
         ) : (
           <>There is no string above the root that holds it. Law 1 has three ways out.</>
@@ -260,8 +284,8 @@ function ReachBlock({ root = 'C', string = 1, degree = '13' }: { root?: string; 
       )}
       {moved.length > 0 && (
         <>
-          <h4 className={s.h}>{hereOk.length ? 'Also: ' : '1. '}buy a string: the same {r}, one string lower and five frets higher</h4>
-          <p className={s.caption}>The root keeps its pitch, but now there is one more string above it, worth 5 semitones: five frets fewer to reach.</p>
+          <h4 className={s.h}>{hereOk.length ? 'Also: ' : '1. '}buy a string: the same {r} on a lower string, further up the neck</h4>
+          <p className={s.caption}>{INST.fourths ? 'The root keeps its pitch, but now there is one more string above it, worth 5 semitones: five frets fewer to reach.' : 'The root keeps its pitch, but now there is one more string above it: as many frets fewer to reach as that string is tuned above the one below.'}</p>
           <div className={s.cards}>
             {moved.map((p, i) => (
               <Card key={i} p={p} label={short} />
@@ -272,7 +296,7 @@ function ReachBlock({ root = 'C', string = 1, degree = '13' }: { root?: string; 
       {lower.length > 0 && (
         <>
           <h4 className={s.h}>{hereOk.length ? 'Also: ' : '2. '}take an octave off: the {lowName} is the same note, 12 semitones lower</h4>
-          <p className={s.caption}>An octave is 12 = 5 + 5 + 2: two strings and two frets. Taking it off turns {iv} into {iv - 12}. The colour is the same note; it only sits lower, so check it against the clear zones (Law 2).</p>
+          <p className={s.caption}>{INST.fourths ? 'An octave is 12 = 5 + 5 + 2: two strings and two frets.' : 'An octave is 12 half steps.'}  Taking it off turns {iv} into {iv - 12}. The colour is the same note; it only sits lower, so check it against the clear zones (Law 2).</p>
           <div className={s.cards}>
             {lower.map((p, i) => (
               <Card key={i} p={p} label={lowName.split(' ')[0]} />
@@ -336,7 +360,7 @@ function ZonesBlock() {
             })}
             <tr>
               <th>tritone, 10ths, wider than an octave</th>
-              <td colSpan={6}>anywhere</td>
+              <td colSpan={STRING_NAMES.length + 1}>anywhere</td>
             </tr>
           </tbody>
         </table>
@@ -373,7 +397,7 @@ function FloorsBlock({ rows }: { rows: { text: string; ivs?: number[] }[] }) {
               <p className={s.floorText}>
                 <CText text={r.text} />
               </p>
-              <Fretboard strings={5} from={0} to={LAST} dots={dots} bands={bands} lefty={lefty} className={s.floorNeck} />
+              <Fretboard strings={OPEN.length} from={0} to={LAST} dots={dots} bands={bands} lefty={lefty} className={s.floorNeck} />
             </li>
           )
         })}
@@ -474,7 +498,7 @@ function RegistersBlock() {
   return (
     <figure className={s.tableFig}>
       <div className={s.wide}>
-        <Fretboard strings={5} from={0} to={20} dots={[]} bands={bands} lefty={lefty} allNumbers />
+        <Fretboard strings={OPEN.length} from={0} to={20} dots={[]} bands={bands} lefty={lefty} allNumbers />
       </div>
       <ul className={s.penKey}>
         <li>

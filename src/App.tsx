@@ -9,6 +9,7 @@ import { CoverPage } from './pages/CoverPage'
 import { DesignSystemPage } from './pages/DesignSystemPage'
 import { SECTIONS } from './sections'
 import { AppStateProvider } from './state/AppState'
+import { InstrumentGate } from './state/InstrumentGate'
 
 export function App() {
   return (
@@ -16,6 +17,7 @@ export function App() {
       <MetronomeTempoProvider>
         {/* BASE_URL is "/bass-study/" on GitHub Pages and "/" in dev */}
         <BrowserRouter basename={import.meta.env.BASE_URL}>
+          <InstrumentGate>
           <Routes>
             <Route path="/" element={<CoverPage />} />
             {SECTIONS.map((sec) => (
@@ -25,6 +27,7 @@ export function App() {
             <Route path="/lesson/:id" element={<LegacyLessonRedirect />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
+          </InstrumentGate>
           {/* the tools, minimized in the bottom-right corner: one metronome for the whole app (it keeps running
               as you move between pages), the interval ruler, the notebook's settings */}
           <CornerDock>

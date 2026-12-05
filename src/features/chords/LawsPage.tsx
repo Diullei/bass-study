@@ -10,6 +10,7 @@ import { LAWS } from './laws'
 import { chapterPath, lawPath, LAWS_PATH } from './paths'
 import type { QType } from './quiz'
 import s from './Chords.module.css'
+import { TuningNote } from './TuningNote'
 
 /** Which chapters lean on each law, read from the chapters themselves. */
 export const CHAPTERS_BY_LAW: Record<number, number[]> = Object.fromEntries(
@@ -40,6 +41,7 @@ export function LawsPage() {
           <Lead>
             <CText text="The harmony course has seven rules about **notes** ([[R1]] to [[R7]]). These five laws are about the **instrument**. When a shape slips your mind, rebuild it from them: that rebuilding is the practice." />
           </Lead>
+          <TuningNote />
         </Section>
         <Section>
           <IndexList>
@@ -84,6 +86,7 @@ export function LawPage() {
           </UnitLabel>
           <PageTitle number={`${law.n}.`}>{law.title}</PageTitle>
           <p className={s.lawShort}>{law.short}</p>
+          <TuningNote />
           <Blocks blocks={law.blocks} />
         </Section>
         <Section>

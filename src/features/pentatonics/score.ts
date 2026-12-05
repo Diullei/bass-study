@@ -3,13 +3,14 @@ import type { Label, MusicEvent, Score } from '../../engine/types'
 import type { StringName } from '../../theory/keys'
 import { octOf } from '../../theory/notes'
 import type { Line } from './model'
+import { INST } from '../../theory/instrument'
 
-const STR4: StringName[] = ['E', 'A', 'D', 'G']
-const STR5: StringName[] = ['B', 'E', 'A', 'D', 'G']
 
 /** Write a line as a Score: notation, tab, chord symbols, interval labels, pens. */
 export function lineToScore(line: Line, five: boolean): Score {
-  const strs = five ? STR5 : STR4
+  // the strings of the current bass; `five` is kept for the callers
+  void five
+  const strs = INST.ids as StringName[]
   const events: MusicEvent[] = []
   const labels: Label[] = []
   line.notes.forEach((n) => {

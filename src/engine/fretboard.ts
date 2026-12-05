@@ -3,9 +3,10 @@ import { makeKey, OPEN, spellPc, type Key, type StringName } from '../theory/key
 import { mod, octOf, pc } from '../theory/notes'
 import { pick } from '../theory/random'
 import type { GenSettings, MusicEvent, Pos } from './types'
+import { INST } from '../theory/instrument'
 
-export const strsOf = (S: Pick<GenSettings, 'strings'>): StringName[] =>
-  S.strings === '4' ? ['E', 'A', 'D', 'G'] : ['B', 'E', 'A', 'D', 'G']
+/** The strings of the current bass (theory/instrument), by their standard names. The setting argument is kept for the callers. */
+export const strsOf = (_S?: Pick<GenSettings, 'strings'>): StringName[] => [...INST.ids] as StringName[]
 
 export const lessonKey = (L: Lesson): Key => makeKey(L.keys ? pick(L.keys) : L.key || 'C')
 

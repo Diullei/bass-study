@@ -1,3 +1,5 @@
+// the saved bass (type and tuning) is made current before any module draws a neck
+import './state/prefs'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from './App'

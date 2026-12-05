@@ -1,9 +1,14 @@
 import { useState, type ComponentType } from 'react'
 import { ChordShape } from '../../notation/ChordShape'
 import { FingerKey } from '../../notation/FingerKey'
+import { Fretboard } from '../../notation/Fretboard'
 import { ShapeRef } from '../../notation/ShapeRef'
-import { useHandSize, useLefty, useShapeStyle, useShowFingers } from '../../state/prefs'
-import { Button, Modal, Segmented } from '../../ui'
+import { useHandSize, useInstrument, useLefty, useShapeStyle, useShowFingers } from '../../state/prefs'
+import { BASS_TYPES, INST, pitchLabel, TUNE_RANGE, type BassType } from '../../theory/instrument'
+import { fingersOf } from '../chords/fingers'
+import { info } from '../chords/render'
+import { retuneShape } from '../chords/retune'
+import { Button, Modal, Segmented, Select } from '../../ui'
 import s from './Settings.module.css'
 
 /**
@@ -16,6 +21,66 @@ interface SettingDef {
   label: string
   help: string
   Control: ComponentType
+}
+
+/** The example chord of the settings (Cmaj7, form A), on the current bass. */
+const example = () => {
+  const shape = retuneShape('x-8-x-9-9')
+  const I = info('Cmaj7', shape)
+  return { shape, I, labels: I.a.notes.map((n) => n.deg), pens: I.a.notes.map((n) => (n.deg === 'R' ? undefined : 'pen-green')), roots: I.a.notes.map((n) => n.deg === 'R') }
+}
+
+const sign = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0')
+
+/** The bass: its type, then each string's tuning, one half step at a time. */
+function InstrumentControl() {
+  const [cfg, setCfg] = useInstrument()
+  const T = BASS_TYPES[cfg.type]
+  const tune = T.open.map((_, i) => cfg.tune[i] ?? 0)
+  const set = (i: number, d: number) => setCfg({ ...cfg, tune: tune.map((t, k) => (k === i ? t + d : t)) })
+  // a string may not go up to the note of the string above it, nor down to the one below
+  const can = (i: number, d: number) => {
+    const v = tune[i] + d
+    if (Math.abs(v) > TUNE_RANGE) return false
+    const m = T.open[i] + v
+    if (i > 0 && m <= T.open[i - 1] + tune[i - 1]) return false
+    if (i < T.open.length - 1 && m >= T.open[i + 1] + tune[i + 1]) return false
+    return true
+  }
+  const dots = T.open.map((o, str) => ({ str, fret: 0, label: pitchLabel(o + tune[str]).replace(/\d+$/, ''), pen: tune[str] ? 'pen-blue' : undefined }))
+  return (
+    <div className={s.control}>
+      <Select
+        aria-label="Type of bass"
+        value={cfg.type}
+        options={(Object.keys(BASS_TYPES) as BassType[]).map((t) => ({ value: t, label: BASS_TYPES[t].label }))}
+        onChange={(v) => setCfg({ type: v as BassType, tune: [] })}
+      />
+      <div className={s.tuning} role="group" aria-label="Tuning, string by string">
+        {[...T.open.keys()].reverse().map((i) => (
+          <div key={i} className={s.tuneRow}>
+            <span className={s.tuneName}>{T.ids[i]} string</span>
+            <Button icon size="sm" variant="pencil" disabled={!can(i, -1)} onClick={() => set(i, -1)} aria-label={`${T.ids[i]} string a half step down`}>
+              −
+            </Button>
+            <b className={s.tuneNote}>{pitchLabel(T.open[i] + tune[i])}</b>
+            <Button icon size="sm" variant="pencil" disabled={!can(i, 1)} onClick={() => set(i, 1)} aria-label={`${T.ids[i]} string a half step up`}>
+              +
+            </Button>
+            <span className={s.tuneOff}>{tune[i] ? `${sign(tune[i])} half step${Math.abs(tune[i]) > 1 ? 's' : ''}` : 'standard'}</span>
+          </div>
+        ))}
+        {tune.some(Boolean) && (
+          <Button size="sm" variant="pencil" onClick={() => setCfg({ ...cfg, tune: [] })}>
+            back to standard tuning
+          </Button>
+        )}
+      </div>
+      <div className={s.previewWide} aria-hidden>
+        <Fretboard strings={T.open.length} names={INST.names} from={0} to={5} dots={dots} />
+      </div>
+    </div>
+  )
 }
 
 function LeftyControl() {
@@ -32,10 +97,17 @@ function LeftyControl() {
         onChange={(v) => setLefty(v === 'left')}
       />
       <div className={s.preview} aria-hidden>
-        <ChordShape shape="x-8-x-9-9" labels={['R', '7', '3']} pens={[undefined, 'pen-green', 'pen-green']} roots={[true]} />
+        <ChordShape {...(({ shape, labels, pens, roots }) => ({ shape, labels, pens, roots }))(example())} />
       </div>
     </div>
   )
+}
+
+function FingerPreview({ show }: { show: boolean }) {
+  const [hand] = useHandSize()
+  const E = example()
+  const sf = show ? fingersOf(E.I, hand) : null
+  return <ChordShape shape={E.shape} labels={E.labels} pens={E.pens} roots={E.roots} {...(sf ? { fingers: sf.fingers, barres: sf.barres, hand: sf.hand } : {})} />
 }
 
 function FingersControl() {
@@ -52,13 +124,7 @@ function FingersControl() {
         onChange={(v) => setShow(v === 'on')}
       />
       <div className={s.preview} aria-hidden>
-        <ChordShape
-          shape="x-8-x-9-9"
-          labels={['R', '7', '3']}
-          pens={[undefined, 'pen-green', 'pen-green']}
-          roots={[true]}
-          {...(show ? { fingers: [1, 3, 3], barres: [{ fret: 9, from: 3, to: 4, finger: 3 }], hand: { from: 8, to: 9, at: { 8: '1', 9: '3' } } } : {})}
-        />
+        <FingerPreview show={show} />
       </div>
       <FingerKey />
     </div>
@@ -97,13 +163,20 @@ function ShapeStyleControl() {
         onChange={setStyle}
       />
       <p style={{ margin: 0 }} aria-hidden>
-        Cmaj7 <ShapeRef shape="x-8-x-9-9" /> · G13 <ShapeRef shape="8-x-8-9-9" />
+        Cmaj7 <ShapeRef shape={retuneShape('x-8-x-9-9')} /> · G13 <ShapeRef shape={retuneShape('8-x-8-9-9')} />
       </p>
     </div>
   )
 }
 
 export const SETTINGS: SettingDef[] = [
+  {
+    id: 'instrument',
+    group: 'Your bass',
+    label: 'Strings and tuning',
+    help: 'The bass every section is drawn for: necks, tab under the staff, chord shapes, fingerings, scale shapes and generated lines. A 5-string can have a low B or a high C. Each string can be tuned up to three half steps away from standard (drop D, a whole step down, …). The chord method is written for B E A D G: on another bass its shapes are moved to the same notes on your strings, and its text says where the rule of five half steps per string (Law 1) does not hold for your tuning.',
+    Control: InstrumentControl,
+  },
   {
     id: 'lefty',
     group: 'Fretboards',
@@ -115,7 +188,7 @@ export const SETTINGS: SettingDef[] = [
     id: 'shapeStyle',
     group: 'Chord shapes',
     label: 'Shapes written in text',
-    help: 'How a shape such as x-8-x-9-9 (frets from the B string to the G string) is drawn inside sentences and under diagrams. Five cells: every string over its fret, muted strings in pencil. One line: only the strings that sound, a hatched slot for each muted string. Tiny neck: a small drawing of the dots, then the frets.',
+    help: 'How a shape (frets from the lowest string to the highest) is drawn inside sentences and under diagrams. Five cells: every string over its fret, muted strings in pencil. One line: only the strings that sound, a hatched slot for each muted string. Tiny neck: a small drawing of the dots, then the frets.',
     Control: ShapeStyleControl,
   },
   {

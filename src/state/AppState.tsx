@@ -3,6 +3,7 @@ import { LESSONS } from '../curriculum/lessons'
 import type { Lesson } from '../curriculum/types'
 import { normalizeSettings, type Settings } from './settings'
 import { KEYS, load, store } from './storage'
+import { useInstrument } from './prefs'
 
 export interface LessonProgress {
   /** Clean run-throughs recorded. */
@@ -75,7 +76,10 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
 
   const resetProgress = useCallback(() => setProgress({}), [])
 
-  const lessons = useMemo(() => LESSONS.filter((L) => !(settings.strings === '4' && L.b)), [settings.strings])
+  // lessons on the low B string are left out on a bass without one
+  const [bass] = useInstrument()
+  const hasB = bass.type === '5' || bass.type === '6'
+  const lessons = useMemo(() => LESSONS.filter((L) => hasB || !L.b), [hasB])
 
   const value = useMemo<AppState>(
     () => ({

@@ -18,6 +18,7 @@ import { chapterPath, CHORDS_PATH } from './paths'
 import { PASS, useChordsProgress } from './progress'
 import type { Chapter } from './types'
 import s from './Chords.module.css'
+import { TuningNote } from './TuningNote'
 
 /** /chords/:id — one chapter. */
 export function ChapterPage() {
@@ -81,6 +82,7 @@ function ChapterView({ C }: { C: Chapter }) {
             <b>Piano idea. </b>
             <CText text={C.piano} />
           </div>
+          <TuningNote />
         </Section>
         <Section>
           {C.blocks[0]?.t !== 'h' && <SectionTitle>Bass logic</SectionTitle>}

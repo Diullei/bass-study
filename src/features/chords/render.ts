@@ -1,3 +1,4 @@
+import { onInstrument } from '../../theory/instrument'
 import { PATTERNS, type Pattern, type PatternId, type Who } from './patterns'
 import { swing8, type Bar, type CNote } from './sound'
 import { analyse, parseSym, type Analysis } from './voicing'
@@ -26,6 +27,8 @@ export interface ShapeInfo {
 }
 
 const cache = new Map<string, ShapeInfo>()
+// a shape means other notes on another bass
+onInstrument(() => cache.clear())
 
 export function info(sym: string, shape: string): ShapeInfo {
   const k = sym + '|' + shape

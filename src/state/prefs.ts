@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { HandSize } from '../theory/fingering'
+import { cleanInstrument, setInstrument, type InstrumentCfg } from '../theory/instrument'
 import { KEYS, load, store } from './storage'
 
 /**
@@ -52,3 +53,30 @@ export const useShapeStyle = () =>
     const v = load<string>(KEYS.shapeStyle, 'a')
     return v === 'b' || v === 'c' ? v : 'a'
   })
+
+/** The saved bass. A notebook saved before this setting existed had only "4 or 5 strings" in the method's settings. */
+const readInstrument = (): InstrumentCfg => {
+  const saved = load<unknown>(KEYS.instrument, null)
+  if (saved) return cleanInstrument(saved)
+  return cleanInstrument({ type: String(load<{ strings?: unknown }>(KEYS.settings, {}).strings) === '4' ? '4' : '5' })
+}
+
+// the bass is set before anything is drawn
+setInstrument(readInstrument())
+
+/**
+ * The bass the notebook is drawn for: its type and tuning. Setting it changes the current instrument at once
+ * (theory/instrument), and <InstrumentGate> redraws every page for it.
+ */
+export function useInstrument(): [InstrumentCfg, (c: InstrumentCfg) => void] {
+  const [v, set] = usePref<InstrumentCfg>(KEYS.instrument, readInstrument)
+  const change = useCallback(
+    (c: InstrumentCfg) => {
+      const clean = cleanInstrument(c)
+      setInstrument(clean)
+      set(clean)
+    },
+    [set],
+  )
+  return [v, change]
+}

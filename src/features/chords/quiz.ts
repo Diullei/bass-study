@@ -1,4 +1,14 @@
-import { analyse, BANDS, bandsOf, HARM, LIMITS, MAP_NAME, OPEN, pitchName, spell, STRING_NAMES, type Band } from './voicing'
+import { REF } from '../../theory/instrument'
+import { retuneText } from './retune'
+import { analyse as analyseOn, BANDS, bandsOf, HARM, LIMITS, MAP_NAME, pitchName, spell, type Band } from './voicing'
+
+/*
+ * The questions are made on the bass the method is written for (B E A D G), where its rules are stated, and then moved
+ * to the current bass as a whole (retuneText): the shapes and places in them name the same notes on your strings.
+ */
+const OPEN = REF.open
+const STRING_NAMES = REF.ids
+const analyse = (sym: string, shape: string) => analyseOn(sym, shape, REF.open)
 
 /** Question types of the chord method's quizzes. Generated fresh every time, always with the reasoning. */
 export type QType =
@@ -356,8 +366,13 @@ const GEN_BACK: Record<'mapDown' | 'below', () => CQuestion> = {
 }
 
 export function genCQuestion(types: QType[]): CQuestion {
-  const t = pick(types.length ? types : QTYPES)
-  return t === 'mapDown' || t === 'below' ? GEN_BACK[t]() : GEN[t]()
+  // on another bass two answers can land on the same place (B‑9 and E‑4 are one note): then ask another question
+  for (let tries = 0; ; tries++) {
+    const t = pick(types.length ? types : QTYPES)
+    const q = t === 'mapDown' || t === 'below' ? GEN_BACK[t]() : GEN[t]()
+    const out = { prompt: retuneText(q.prompt), options: q.options.map(retuneText), answer: retuneText(q.answer), why: retuneText(q.why) }
+    if (new Set(out.options).size === out.options.length || tries > 30) return out
+  }
 }
 
 /** Kept for spelling checks in tests. */

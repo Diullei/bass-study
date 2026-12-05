@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useAppState } from '../../state/AppState'
 import type { Settings, Tri } from '../../state/settings'
 import { Button, Checkbox, Disclosure, Field, FieldGrid, NumberInput, Select, type Option } from '../../ui'
+import { INST } from '../../theory/instrument'
 
 const tri = (auto: string): Option[] => [
   { value: 'auto', label: auto },
@@ -40,14 +41,9 @@ export function SettingsPanel() {
     <Disclosure summary="Settings">
       <FieldGrid>
         <Field label="Bass">
-          <Select
-            value={S.strings}
-            options={[
-              { value: '5', label: '5-string (B E A D G)' },
-              { value: '4', label: '4-string (E A D G)' },
-            ]}
-            onChange={(v) => setSetting('strings', v as Settings['strings'])}
-          />
+          <span>
+            {INST.names.join(' ')} · <small>change it in ⚙ Settings (bottom right): every section follows it</small>
+          </span>
         </Field>
         {triField('tab', 'Tab under the staff', 'Auto (when helpful)')}
         {triField('names', 'Note names', 'Auto')}

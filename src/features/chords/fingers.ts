@@ -4,6 +4,7 @@ import { useHandSize, useShowFingers } from '../../state/prefs'
 import { fingerings, fingerMoves, fingerSequence, fingeringWords, type Fingering, type FNote, type HandSize } from '../../theory/fingering'
 import type { ShapeInfo } from './render'
 import { STRING_NAMES } from './voicing'
+import { onInstrument } from '../../theory/instrument'
 
 /** A shape's fingering, ready to draw. */
 export interface ShapeFingers {
@@ -61,6 +62,7 @@ function splitHarmonics(I: ShapeInfo, hand: HandSize): ShapeFingers | null {
 }
 
 const cache = new Map<string, ShapeFingers | null>()
+onInstrument(() => cache.clear())
 
 /** The most comfortable fingering of one shape for this hand, or null when the hand cannot hold it. */
 export function fingersOf(I: ShapeInfo, hand: HandSize): ShapeFingers | null {

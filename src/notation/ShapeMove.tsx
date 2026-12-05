@@ -2,6 +2,7 @@ import { Fretboard, type FretBarre, type FretDot, type FretHand } from './Fretbo
 import { shapeDots } from './ChordShape'
 import { useLefty } from '../state/prefs'
 import styles from './Fretboard.module.css'
+import { INST } from '../theory/instrument'
 
 export interface MoveShape {
   shape: string
@@ -24,7 +25,7 @@ export interface ShapeMoveProps {
   className?: string
 }
 
-const OPEN = [23, 28, 33, 38, 43]
+const OPEN = INST.open
 
 export interface Move {
   /** Sounding-note index in `from` and in `to`. */
@@ -95,9 +96,9 @@ export function ShapeMove({ from, to, lefty: leftyProp, className }: ShapeMovePr
   const aux: FretDot[] = []
   if (to.fill) {
     const taken = new Set([...A, ...B].map((n) => `${n.str}:${n.fret}`))
-    for (let str = 0; str < 5; str++)
+    for (let str = 0; str < OPEN.length; str++)
       for (let f = start === 0 ? 0 : start; f <= end; f++) {
-        const g = to.fill[([23, 28, 33, 38, 43][str] + f) % 12]
+        const g = to.fill[(OPEN[str] + f) % 12]
         if (g && !taken.has(`${str}:${f}`)) aux.push({ str, fret: f, label: g.label, pen: g.pen, root: g.root, dashed: g.dashed, ghost: true })
       }
   }
@@ -111,12 +112,13 @@ export function ShapeMove({ from, to, lefty: leftyProp, className }: ShapeMovePr
   const W = left + n * fw + 8
   const X = (x: number) => (lefty ? W - x : x)
   const cx = (f: number) => (f === 0 ? left - 14 : left + (f - first + 0.5) * fw)
-  const yOf = (s: number) => 14 + (4 - s) * sp
+  const N = to.shape.split('-').length
+  const yOf = (s: number) => 14 + (N - 1 - s) * sp
   const arrows = moves.filter((m) => !m.held)
   return (
     <div className={`${styles.moveWrap} ${className ?? ''}`}>
-      <Fretboard strings={5} from={start} to={end} dots={[...aux, ...ghost, ...solid]} muted={muted} barres={to.barres} hand={to.hand} lefty={lefty} allNumbers />
-      <svg className={styles.moveLayer} viewBox={`0 0 ${W} ${14 + 4 * sp + 34 + (to.hand ? 20 : 0)}`} aria-hidden>
+      <Fretboard strings={N} from={start} to={end} dots={[...aux, ...ghost, ...solid]} muted={muted} barres={to.barres} hand={to.hand} lefty={lefty} allNumbers />
+      <svg className={styles.moveLayer} viewBox={`0 0 ${W} ${14 + (N - 1) * sp + 34 + (to.hand ? 20 : 0)}`} aria-hidden>
         <defs>
           <marker id="mv-head" viewBox="0 0 8 8" refX="6.5" refY="4" markerWidth="4" markerHeight="4" orient="auto-start-reverse">
             <path d="M0 0 L8 4 L0 8 z" fill="currentColor" />

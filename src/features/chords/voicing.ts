@@ -1,13 +1,20 @@
 /**
- * The shape engine: a chord symbol plus frets on a B-E-A-D-G bass → notes, degrees, checks.
+ * The shape engine: a chord symbol plus frets on the current bass → notes, degrees, checks.
+ * The bass (its strings and tuning) comes from theory/instrument; the method's own shapes are written for
+ * B E A D G and are moved to the current bass by ./retune before they get here.
  * Nothing in the method's tables is typed by hand: every note name and degree is computed here,
  * and a shape whose notes do not belong to its chord is an error.
  */
 import { fingerings, reachAt } from '../../theory/fingering'
+import { INST } from '../../theory/instrument'
 
-/** Open strings, low to high: B0 E1 A1 D2 G2 (MIDI). Each string is 5 above the last (Law 1). */
-export const OPEN = [23, 28, 33, 38, 43]
-export const STRING_NAMES = ['B', 'E', 'A', 'D', 'G']
+/**
+ * Open strings of the current bass, low to high (MIDI); B0 E1 A1 D2 G2 on the bass the method is written for, each string
+ * 5 above the last (Law 1). The same arrays as theory/instrument's: they change when the bass changes.
+ */
+export const OPEN = INST.open
+/** What each string is called on the current bass, low to high. */
+export const STRING_NAMES = INST.names
 /**
  * Natural harmonics: touch over fret → semitones above the open string. The string divides in 2 (fret 12), 3 (7 or 19),
  * 4 (5 or 24), 5 (4, 9 or 16) and 6 parts (just past fret 3, written h3).
@@ -118,10 +125,11 @@ export interface ShapeNote {
   midi: number
 }
 
-/** "x-8-x-9-9", "x-8-h7-h7-h7", "x-8-x-a9-a9" → notes, low string to high. Throws if it is not five tokens. */
-export function parseShape(shape: string): ShapeNote[] {
+/** "x-8-x-9-9", "x-8-h7-h7-h7", "x-8-x-a9-a9" → notes, low string to high. Throws if it is not one token per string of the current bass. */
+export function parseShape(shape: string, open: number[] = OPEN): ShapeNote[] {
+  const OPEN = open
   const toks = shape.trim().split('-')
-  if (toks.length !== 5) throw new Error(`${shape}: need 5 strings`)
+  if (toks.length !== OPEN.length) throw new Error(`${shape}: need ${OPEN.length} strings`)
   const out: ShapeNote[] = []
   toks.forEach((t, str) => {
     if (t === 'x') return
@@ -174,13 +182,13 @@ export interface Analysis {
 const REQ: [string, number][] = [['b9', 1], ['#9', 3], ['#11', 6], ['b13', 8], ['b5', 6], ['#5', 8]]
 
 /** Compute and check one shape for one chord (the method's build step, live). */
-export function analyse(sym: string, shape: string): Analysis {
+export function analyse(sym: string, shape: string, /** The open strings the shape is written for (default: the current bass). */ open: number[] = OPEN): Analysis {
   const chord = parseSym(sym)
   const errors: string[] = []
   const warnings: string[] = []
   let raw: ShapeNote[] = []
   try {
-    raw = parseShape(shape)
+    raw = parseShape(shape, open)
   } catch (e) {
     errors.push((e as Error).message)
   }
@@ -252,7 +260,7 @@ export function clearPair(a: number, b: number, root: number): boolean | null {
 }
 
 /** The neck around one held note, string by string: runs of frets where a second note is clear with it, or mud. */
-export function zonesAround(midi: number, root: number, strings = 5, last = 24): { str: number; from: number; to: number; clear: boolean }[] {
+export function zonesAround(midi: number, root: number, strings = OPEN.length, last = 24): { str: number; from: number; to: number; clear: boolean }[] {
   const out: { str: number; from: number; to: number; clear: boolean }[] = []
   for (let str = 0; str < strings; str++) {
     let run: (typeof out)[number] | null = null
@@ -300,6 +308,16 @@ export const pitchName = (m: number) => SHARP[m % 12] + (Math.floor(m / 12) - 1)
 
 /** Interval in semitones from strings up and frets (Law 1). */
 export const lawOne = (strings: number, frets: number) => 5 * strings + frets
+
+/** Half steps between two open strings of the current bass (5 per string when it is tuned in fourths). */
+export const gap = (a: number, b: number) => OPEN[b] - OPEN[a]
+/** Law 1 holds between these two strings of the current bass: every string between them is a fourth above the one below. */
+export const fourthsBetween = (a: number, b: number) => gap(Math.min(a, b), Math.max(a, b)) === 5 * Math.abs(b - a)
+/** The place on string `str` of the current bass that sounds `midi`, or null when the string cannot reach it. */
+export const fretFor = (str: number, midi: number, top = 22) => {
+  const f = midi - OPEN[str]
+  return f >= 0 && f <= top ? f : null
+}
 
 /** The degree name of an interval in a neutral (dominant-ish) reading, for the map. */
 export const MAP_NAME: Record<number, string> = {

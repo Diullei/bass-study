@@ -4,6 +4,7 @@ import type { StringName } from '../../theory/keys'
 import { octOf } from '../../theory/notes'
 import { spellIn } from './harmony'
 import { ROLES, type Idea } from './model'
+import { INST } from '../../theory/instrument'
 
 export interface IdeaScore {
   score: Score
@@ -13,13 +14,13 @@ export interface IdeaScore {
   noteOf: number[]
 }
 
-const STRINGS_4: StringName[] = ['E', 'A', 'D', 'G']
-const STRINGS_5: StringName[] = ['B', 'E', 'A', 'D', 'G']
 
 /** Write an idea as a Score for the shared staff renderer (notation + tab + interval labels). */
 export function ideaToScore(idea: Idea, five: boolean, swing: boolean): IdeaScore {
   const { K, chords, notes, bars, T } = idea
-  const strs = five ? STRINGS_5 : STRINGS_4
+  // the strings of the current bass; `five` is kept for the callers
+  void five
+  const strs = INST.ids as StringName[]
   const events: MusicEvent[] = []
   const labels: Label[] = []
   const eventsOf: number[][] = notes.map(() => [])

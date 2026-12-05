@@ -5,8 +5,10 @@ import { Button, Field, FieldGrid, PencilNote, Row, Segmented } from '../../ui'
 import { CText } from './CText'
 import { useFingers } from './fingers'
 import { useClip } from './sound'
-import { MAP_NAME, OPEN, pitchName, STRING_NAMES } from './voicing'
+import { refString } from './retune'
+import { fourthsBetween, gap, MAP_NAME, OPEN, pitchName, STRING_NAMES } from './voicing'
 import s from './Chords.module.css'
+import { INST } from '../../theory/instrument'
 
 type Kind = 'up' | 'down' | 'reach'
 type Mode = Kind | 'mixed'
@@ -40,13 +42,16 @@ const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`
 function moveWords(a: Spot, b: Spot) {
   const su = b.str - a.str
   const df = b.fret - a.fret
-  const semis = 5 * su + df
+  // Law 1 counts 5 per string; on a bass tuned otherwise the strings give what they are tuned to
+  const law = fourthsBetween(a.str, b.str)
+  const strSemis = gap(Math.min(a.str, b.str), Math.max(a.str, b.str))
+  const semis = (su >= 0 ? strSemis : -strSemis) + df
   const strings = su === 0 ? 'the same string' : `${plural(Math.abs(su), 'string')} ${su > 0 ? 'up' : 'down'}`
   const frets = df === 0 ? 'same fret' : `${plural(Math.abs(df), 'fret')} ${df > 0 ? 'forward' : 'back'}`
   const sum =
     su === 0
       ? `${df >= 0 ? '+' : '−'}${Math.abs(df)}`
-      : `${su > 0 ? '' : '−'}5 × ${Math.abs(su)}${df === 0 ? '' : ` ${df > 0 ? '+' : '−'} ${Math.abs(df)}`}`
+      : `${su > 0 ? '' : '−'}${law ? `5 × ${Math.abs(su)}` : strSemis}${df === 0 ? '' : ` ${df > 0 ? '+' : '−'} ${Math.abs(df)}`}`
   return { su, df, semis, text: `${strings}, ${frets}`, sum: `${sum} = ${semis}` }
 }
 
@@ -70,19 +75,22 @@ function make(mode: Mode, level: Level, hand: 'average' | 'large'): Question {
     const [deg, iv] = pick(degs)
     if (kind === 'down') {
       if (deg === 'octave') continue
-      const start = { str: 2 + rnd(3), fret: 5 + rnd(8) }
+      // a note held on one of the three highest strings
+      const start = { str: Math.max(1, OPEN.length - 3) + rnd(Math.min(3, OPEN.length - 1)), fret: 5 + rnd(8) }
       const target = midi(start) - iv
       if (!placesOf(target).some((p) => p.str < start.str && inReach(start, p))) continue
       return { kind, start, deg, iv, target }
     }
-    const start = { str: rnd(3), fret: 5 + rnd(7) }
+    // a root on one of the strings with at least two strings above it
+    const start = { str: rnd(Math.max(1, OPEN.length - 2)), fret: 5 + rnd(7) }
     const target = midi(start) + iv
     const reachable = placesOf(target).some((p) => p.str > start.str && inReach(start, p))
     if (kind === 'up' && !reachable) continue
     if (kind === 'reach' && (reachable || !placesOf(target - 12).some((p) => p.str >= start.str && inReach(start, p)))) continue
     return { kind, start, deg, iv, target }
   }
-  return { kind: 'up', start: { str: 1, fret: 8 }, deg: '♭7', iv: 10, target: 46 }
+  const s0 = Math.min(refString(1), OPEN.length - 3)
+  return { kind: 'up', start: { str: s0, fret: 8 }, deg: '♭7', iv: 10, target: OPEN[s0] + 18 }
 }
 
 type Verdict = { ok: boolean; title: string; text: string }
@@ -160,17 +168,18 @@ export function LawOneDrill() {
     const out: string[] = []
     if (q.kind === 'reach') {
       const top = exact.slice().sort((a, b) => Math.abs(a.fret - q.start.fret) - Math.abs(b.fret - q.start.fret))[0]
-      const above = 4 - q.start.str
+      const above = OPEN.length - 1 - q.start.str
+      const most = gap(q.start.str, OPEN.length - 1)
       out.push(`The ${short} is **${q.iv} half steps** above the root.`)
       out.push(
-        `The root is on the ${STRING_NAMES[q.start.str]} string, with ${plural(above, 'string')} above it: at most 5 × ${above} = ${5 * above}. That leaves ${q.iv - 5 * above} frets${top ? ` (${name(top)})` : ''}: out of reach.`,
+        `The root is on the ${STRING_NAMES[q.start.str]} string, with ${plural(above, 'string')} above it: at most ${fourthsBetween(q.start.str, OPEN.length - 1) ? `5 × ${above} = ` : ''}${most}. That leaves ${q.iv - most} frets${top ? ` (${name(top)})` : ''}: out of reach.`,
       )
       if (best) {
         const mv = moveWords(q.start, best)
-        out.push(`**Take an octave off** (2 strings and 2 frets): ${q.iv} − 12 = ${q.iv - 12}. Split it: ${mv.sum.replace(/ = .*/, '')} = ${q.iv - 12}, so ${mv.text}: **${name(best)}**. Same note, an octave lower.`)
+        out.push(`**Take an octave off**${INST.fourths ? ' (2 strings and 2 frets)' : ''}: ${q.iv} − 12 = ${q.iv - 12}. Split it: ${mv.sum.replace(/ = .*/, '')} = ${q.iv - 12}, so ${mv.text}: **${name(best)}**. Same note, an octave lower.`)
       }
       if (q.start.str > 0) {
-        const r2 = { str: q.start.str - 1, fret: q.start.fret + 5 }
+        const r2 = { str: q.start.str - 1, fret: q.start.fret + gap(q.start.str - 1, q.start.str) }
         const t2 = placesOf(q.target).filter((p) => p.str > r2.str && inReach(r2, p)).sort((a, b) => Math.abs(a.fret - r2.fret) - Math.abs(b.fret - r2.fret))[0]
         if (r2.fret <= 17 && t2) out.push(`Or **buy a string**: the same root is at ${name(r2)}, and from there the ${short} is ${moveWords(r2, t2).text} (${name(t2)}).`)
       }
@@ -243,7 +252,7 @@ export function LawOneDrill() {
         <CText text={ask} />
       </p>
       <div className={s.drillNeck}>
-        <Fretboard strings={5} from={lo} to={hi} allNumbers dots={dots} onPick={checked ? undefined : (str, fret) => (setPicked({ str, fret }), hear(q.start, { str, fret }))} />
+        <Fretboard strings={OPEN.length} from={lo} to={hi} allNumbers dots={dots} onPick={checked ? undefined : (str, fret) => (setPicked({ str, fret }), hear(q.start, { str, fret }))} />
       </div>
       {!checked && hints > 0 && (
         <PencilNote>
@@ -254,7 +263,7 @@ export function LawOneDrill() {
                   ? `Hint 1: the ${short} is ${q.iv} half steps above the root, so the root is ${q.iv} half steps **below** your note.`
                   : `Hint 1: the ${short} is ${q.iv} half steps above the root.`
                 : q.kind === 'reach'
-                  ? `Hint 2: there are only ${plural(4 - q.start.str, 'string')} above this root, worth ${5 * (4 - q.start.str)}. Too many frets are left. An octave off is 12 less: ${q.iv - 12} half steps. Split that into fives and ones.`
+                  ? `Hint 2: there are only ${plural(OPEN.length - 1 - q.start.str, 'string')} above this root, worth ${gap(q.start.str, OPEN.length - 1)}. Too many frets are left. An octave off is 12 less: ${q.iv - 12} half steps. Split that into fives and ones.`
                   : `Hint 2: split ${q.iv} into fives (strings) and ones (frets). ${q.iv} is close to ${5 * Math.round(q.iv / 5)}, which is ${plural(Math.round(q.iv / 5), 'string')}${down ? ' down' : ' up'}.`
             }
           />

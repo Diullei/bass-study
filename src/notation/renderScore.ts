@@ -1,5 +1,6 @@
 import type { MusicEvent, Score } from '../engine/types'
 import { nm } from '../theory/notes'
+import { INST } from '../theory/instrument'
 
 /**
  * Hand-drawn bass-clef notation as an SVG string.
@@ -12,7 +13,8 @@ import { nm } from '../theory/notes'
  */
 
 export interface RenderFlags {
-  nStr?: 4 | 5
+  /** Ignored: the tab has a line per string of the current bass (theory/instrument). */
+  nStr?: number
   /** Force bars per line. */
   bpl?: number
   noTime?: boolean
@@ -41,8 +43,9 @@ const FLAT_POS: Record<number, number> = { 6: 20, 2: 23, 5: 19, 1: 22, 4: 18, 0:
 export function renderScore(D: Score, F: RenderFlags, width: number): { svg: string; height: number } {
   const W = Math.max(260, width || 800)
   const K = D.K
-  const nStr = F.nStr || 5
-  const strs = nStr === 4 ? ['E', 'A', 'D', 'G'] : ['B', 'E', 'A', 'D', 'G']
+  // one tab line per string of the current bass
+  const strs: string[] = INST.ids
+  const nStr = strs.length
   const beats = D.beats
   const ts = D.ts || [beats, 4]
   const marks = D.marks || []

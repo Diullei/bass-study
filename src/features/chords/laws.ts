@@ -1,10 +1,11 @@
 import type { Law } from './types'
+import { onTheBass } from './retune'
 
 /**
  * The five laws of chords on bass. The harmony course's seven rules are about notes ([[R1]] … [[R7]]);
  * these are about the instrument. Every shape in the method can be rebuilt from them.
  */
-export const LAWS: Law[] = [
+export const LAWS: Law[] = onTheBass([
   {
     n: 1,
     title: 'Shape arithmetic',
@@ -426,6 +427,6 @@ export const LAWS: Law[] = [
       },
     ],
   },
-]
+])
 
 export const lawByN = (n: number) => LAWS[n - 1]

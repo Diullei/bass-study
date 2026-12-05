@@ -17,6 +17,7 @@ import { BOOK_PATH, exercisePath } from './paths'
 import { useBookProgress } from './progress'
 import c from '../chords/Chords.module.css'
 import s from './Book.module.css'
+import { TuningNote } from '../chords/TuningNote'
 
 const PLACES = [
   { value: '5', label: 'low' },
@@ -102,6 +103,7 @@ function ExerciseView({ E }: { E: Exercise }) {
           <Lead>
             <CText text={E.aim} />
           </Lead>
+          <TuningNote />
         </Section>
 
         <Section>

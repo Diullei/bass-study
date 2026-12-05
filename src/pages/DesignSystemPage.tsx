@@ -447,6 +447,7 @@ export function DesignSystemPage() {
             >
               <Fretboard
                 strings={5}
+                names={['B', 'E', 'A', 'D', 'G']}
                 from={0}
                 to={12}
                 lefty

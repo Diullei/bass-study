@@ -11,6 +11,9 @@ import { CHAPTERS_BY_LAW } from './LawsPage'
 import { chapterPath, CHECK_PATH, FIND_PATH, GEN_PATH, lawPath, LAWS_PATH, TESTS_PATH } from './paths'
 import { useChordsProgress } from './progress'
 import s from './Chords.module.css'
+import { TuningNote } from './TuningNote'
+import { INST } from '../../theory/instrument'
+import { retuneShape, retuneText } from './retune'
 
 const PLAN: [string, string, string][] = [
   ['1', '1–3', 'Find any degree from any root; a clean chord tone'],
@@ -36,6 +39,13 @@ const PLAN: [string, string, string][] = [
   ['38–40', '23', 'Two tunes and a blues, your own arrangements'],
 ]
 
+/** How a shape is written, with the example on the current bass. */
+function readShapes() {
+  const shape = retuneShape('x-8-x-9-9')
+  const parts = shape.split('-').map((t, i) => `${INST.names[i]} ${t === 'x' ? 'muted' : t === '0' ? 'open' : `fret ${t}`}`)
+  return `Shapes are written low string to high string, **${INST.names.join('‑')}** (your bass, ⚙ Settings): {Cmaj7:${shape}} means ${parts.join(', ')}. Hover it to see it, click it to hear it.`
+}
+
 /** /chords — the method: the laws, seven parts, tools, the plan. */
 export function ChordsHome() {
   const { all, learned } = useChordsProgress()
@@ -49,8 +59,9 @@ export function ChordsHome() {
           <UnitLabel>Section V · a chord method for 5-string bass</UnitLabel>
           <PageTitle>Chords on Bass</PageTitle>
           <Lead>
-            <CText text="Jazz piano voicing, translated to a B‑E‑A‑D‑G bass. The harmony course tells you **which** notes a chord needs; this method tells you **where** to put them, **which** to leave out, and **how** to move to the next chord with the least travel. It is the companion of the harmony course: [[R1]] to [[R7]] link back to it." />
+            <CText text="Jazz piano voicing, translated to the bass (written for B‑E‑A‑D‑G, shown on yours). The harmony course tells you **which** notes a chord needs; this method tells you **where** to put them, **which** to leave out, and **how** to move to the next chord with the least travel. It is the companion of the harmony course: [[R1]] to [[R7]] link back to it." />
           </Lead>
+          <TuningNote />
           <BlockView
             b={{
               t: 'big',
@@ -97,7 +108,7 @@ export function ChordsHome() {
           <SectionTitle>How to read the shapes</SectionTitle>
           <FactList
             items={[
-              <CText key="1" text="Shapes are written low string to high string, **B‑E‑A‑D‑G**: {Cmaj7:x-8-x-9-9} means B muted, E fret 8, A muted, D fret 9, G fret 9. Hover it to see it, click it to hear it." />,
+              <CText key="1" text={readShapes()} />,
               <CText key="2" text="`0` is an open string; `h7` is a natural harmonic touched over fret 7 (a diamond over the fret wire); `a9` is an artificial harmonic on the note fretted at 9 (a diamond in the fret space, [[Ch22]])." />,
               <CText key="3" text="Degrees use the numbers of the harmony course ([[HL1]]): R, ♭3, 3, 5, ♭7, 7, 9, 11, 13." />,
               <CText key="4" text="This method never says left or right hand: it says **fretting hand** and **plucking hand**, so it reads the same for left-handed players. Tab is the same both ways; the diagrams can be mirrored with **left-handed view** at the top." />,
@@ -105,7 +116,7 @@ export function ChordsHome() {
               <CText key="5" text="Plucking fingers: **T** thumb, **i** index, **m** middle, **r** ring. Fretting fingers: 1 index, 2 middle, 3 ring, 4 little finger." />,
             ]}
           />
-          <BlockView b={{ t: 'shapes', rows: ['Cmaj7 | x-8-x-9-9 | form A: root, a skipped string, then 7 and 3', 'G13 | x-x-8-9-9 | rootless: the root comes from the thumb or a loop'] }} />
+          <BlockView b={{ t: 'shapes', rows: ['Cmaj7 | x-8-x-9-9 | form A: root, a skipped string, then 7 and 3', 'G13 | x-x-8-9-9 | rootless: the root comes from the thumb or a loop'].map(retuneText) }} />
         </Section>
 
         <Section>

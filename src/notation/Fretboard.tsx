@@ -1,5 +1,6 @@
 import { useLefty } from '../state/prefs'
 import styles from './Fretboard.module.css'
+import { INST } from '../theory/instrument'
 
 export interface FretDot {
   /** String index, 0 = lowest (B on a 5-string, E on a 4-string). */
@@ -61,7 +62,10 @@ export interface FretBand {
 }
 
 export interface FretboardProps {
-  strings: 4 | 5
+  /** How many strings to draw. Their names come from the current bass when the count matches it. */
+  strings: number
+  /** Names of the strings, low to high (default: the current bass, or standard names for the count). */
+  names?: string[]
   from?: number
   to?: number
   dots: FretDot[]
@@ -84,13 +88,15 @@ export interface FretboardProps {
   className?: string
 }
 
-const NAMES = { 4: ['E', 'A', 'D', 'G'], 5: ['B', 'E', 'A', 'D', 'G'] }
+const STD: Record<number, string[]> = { 4: ['E', 'A', 'D', 'G'], 5: ['B', 'E', 'A', 'D', 'G'], 6: ['B', 'E', 'A', 'D', 'G', 'C'] }
+const namesFor = (n: number) => (n === INST.names.length ? INST.names : (STD[n] ?? INST.names))
 const INLAY = [3, 5, 7, 9, 15, 17, 19, 21]
 
 /** A hand-drawn bass neck, G string on top (as in tab), with labelled dots. */
-export function Fretboard({ strings, from = 0, to = 12, dots, muted = [], bands = [], barres = [], hand, lefty: leftyProp, allNumbers = false, onPick, onDot, className }: FretboardProps) {
+export function Fretboard({ strings, names: namesProp, from = 0, to = 12, dots, muted = [], bands = [], barres = [], hand, lefty: leftyProp, allNumbers = false, onPick, onDot, className }: FretboardProps) {
   const [leftySetting] = useLefty()
   const lefty = leftyProp ?? leftySetting
+  const NAMES = namesProp ?? namesFor(strings)
   const n = to - (from === 0 ? 1 : from) + 1
   const fw = 46
   const sp = 24
@@ -135,7 +141,7 @@ export function Fretboard({ strings, from = 0, to = 12, dots, muted = [], bands 
             d={`M${X(left - 4)} ${yOf(s)} Q${W / 2} ${yOf(s) + jit(s + 7)} ${X(W - 6)} ${yOf(s)}`}
           />
           <text className={styles.sname} x={X(8)} y={yOf(s) + 4} textAnchor={lefty ? 'end' : 'start'}>
-            {NAMES[strings][s]}
+            {NAMES[s]}
           </text>
           {muted.includes(s) && (
             <text className={styles.mute} x={X(left - 14)} y={yOf(s) + 5} textAnchor="middle">
@@ -196,7 +202,7 @@ export function Fretboard({ strings, from = 0, to = 12, dots, muted = [], bands 
                     role: 'button',
                     tabIndex: 0,
                     'aria-pressed': !!d.picked,
-                    'aria-label': `${NAMES[strings][d.str]} string, fret ${d.fret}: show what is clear with it`,
+                    'aria-label': `${NAMES[d.str]} string, fret ${d.fret}: show what is clear with it`,
                     onClick: () => onDot(i),
                     onKeyDown: (e: React.KeyboardEvent) => {
                       if (e.key === 'Enter' || e.key === ' ') {
@@ -259,7 +265,7 @@ export function Fretboard({ strings, from = 0, to = 12, dots, muted = [], bands 
               rx={6}
               role="button"
               tabIndex={0}
-              aria-label={`${NAMES[strings][str]} string, fret ${f}`}
+              aria-label={`${NAMES[str]} string, fret ${f}`}
               onClick={() => onPick(str, f)}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' || e.key === ' ') {

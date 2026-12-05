@@ -2,13 +2,12 @@ import { Fragment, type ReactNode } from 'react'
 import { bassTone, audioContext } from '../audio/synth'
 import { Fretboard } from './Fretboard'
 import styles from './Fretboard.module.css'
+import { INST } from '../theory/instrument'
 
-const NAMES = ['B', 'E', 'A', 'D', 'G']
-const OPEN = [23, 28, 33, 38, 43]
 const PITCH = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B']
 
 export interface FretRefProps {
-  /** The string, by name: B, E, A, D or G. */
+  /** The string, by its name on the current bass (B, E, A, D, G, C, or the note it is tuned to). */
   string: string
   fret: number
   /** Not clickable and without the pop-up: for use inside a button or a heading. */
@@ -21,8 +20,10 @@ export interface FretRefProps {
  * One spelling for the whole notebook; in text it is written E‑8 (see `fretRefs`).
  */
 export function FretRef({ string, fret, inert }: FretRefProps) {
-  const str = NAMES.indexOf(string.toUpperCase())
-  const midi = OPEN[str] + fret
+  const exact = INST.names.indexOf(string)
+  const str = exact >= 0 ? exact : INST.names.findIndex((n) => n.toUpperCase() === string.toUpperCase())
+  if (str < 0) return <>{`${string}‑${fret}`}</>
+  const midi = INST.open[str] + fret
   const pitch = PITCH[midi % 12] + (Math.floor(midi / 12) - 1)
   const label = (
     <>
@@ -45,7 +46,7 @@ export function FretRef({ string, fret, inert }: FretRefProps) {
     <button type="button" className={styles.fretRef} onClick={play} aria-label={`${string} string, fret ${fret}: ${pitch}. Play`}>
       {label}
       <span className={styles.frPop} aria-hidden>
-        <Fretboard strings={5} from={from} to={Math.max(fret + 1, (from || 1) + 2)} allNumbers dots={[{ str, fret, label: PITCH[midi % 12], pen: 'pen-green' }]} />
+        <Fretboard strings={INST.open.length} from={from} to={Math.max(fret + 1, (from || 1) + 2)} allNumbers dots={[{ str, fret, label: PITCH[midi % 12], pen: 'pen-green' }]} />
         <small>
           {string} string, fret {fret} · sounds {pitch} · click to hear
         </small>
@@ -55,7 +56,7 @@ export function FretRef({ string, fret, inert }: FretRefProps) {
 }
 
 /** How a place is written in text: the string's letter, a non-breaking hyphen, the fret (E‑8). */
-const IN_TEXT = /(?<![A-Za-z0-9♭♯‑-])([BEADG])‑(\d{1,2})(?![\d‑])/g
+const IN_TEXT = /(?<![A-Za-z0-9♭♯‑-])([A-Ga-g][♭♯]?)‑(\d{1,2})(?![\d‑])/g
 
 /** Plain text → the same text with every E‑8 turned into a FretRef. */
 export function fretRefs(text: string, inert = false): ReactNode {

@@ -51,6 +51,8 @@ export const KEYS = {
   /** Fingering on chord diagrams: shown or not, and the hand size the fingering engine assumes. */
   fingers: 'bs.fingers',
   hand: 'bs.hand',
+  /** The bass: type (4, 5 with low B, 5 with high C, 6 strings) and how each string is tuned. */
+  instrument: 'bs.instrument',
   /** How a chord shape is written inside text: 'a' five cells (default), 'b' one line, 'c' a tiny neck and the frets. */
   shapeStyle: 'bs.shapeStyle',
   /** Backing track for practice: band feel and whether the written line is played. */

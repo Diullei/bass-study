@@ -3,6 +3,7 @@ import { iv, mod, pc, type Note } from '../../theory/notes'
 import { intervalOver, PENT } from '../../theory/pentatonic'
 import type { Rng } from '../../theory/random'
 import { OUTSIDE_PEN, type DrillChord, type PNote } from './model'
+import { INST } from '../../theory/instrument'
 
 /**
  * Line builders for the drills. Everything is on a 16th grid; no note crosses a beat,
@@ -13,7 +14,8 @@ export interface Range {
   lo: number
   hi: number
 }
-export const rangeFor = (five: boolean): Range => ({ lo: five ? 23 : 28, hi: 57 })
+/** From the lowest open string of the current bass up to A3 (a high C string reaches a little higher). */
+export const rangeFor = (_five?: boolean): Range => ({ lo: INST.open[0], hi: Math.max(57, INST.open[INST.open.length - 1] + 12) })
 
 /** All pitches of a pitch-class set inside the range, low to high. */
 export function ladder(pcs: number[], r: Range): number[] {

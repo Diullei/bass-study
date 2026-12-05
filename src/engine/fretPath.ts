@@ -1,3 +1,4 @@
+import { INST } from '../theory/instrument'
 /** Open strings, sounding MIDI, low to high. */
 export const OPEN_4 = [28, 33, 38, 43]
 export const OPEN_5 = [23, 28, 33, 38, 43]
@@ -11,9 +12,9 @@ export interface Fretted {
   fret: number
 }
 
-/** Choose string and fret for each note, keeping the hand in one position where it can. */
-export function assignFrets<T extends Fretted>(notes: T[], five: boolean) {
-  const open = five ? OPEN_5 : OPEN_4
+/** Choose string and fret for each note on the current bass (theory/instrument), keeping the hand in one position where it can. */
+export function assignFrets<T extends Fretted>(notes: T[], _five?: boolean) {
+  const open = INST.open
   let hand = 5
   for (const n of notes) {
     let best: { c: number; si: number; f: number } | null = null

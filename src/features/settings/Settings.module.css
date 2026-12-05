@@ -65,3 +65,31 @@
   font: 400 var(--fs-sm) var(--font-hand);
   color: var(--pencil);
 }
+
+/* the bass: one row per string, the highest on top, as on the necks */
+.tuning {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.tuneRow {
+  display: grid;
+  grid-template-columns: 70px auto 46px auto 1fr;
+  align-items: center;
+  gap: 6px;
+}
+.tuneName {
+  font: 400 var(--fs-sm) var(--font-hand);
+  color: var(--pencil);
+}
+.tuneNote {
+  font: 700 var(--fs-md) var(--font-hand);
+  text-align: center;
+}
+.tuneOff {
+  font: 400 var(--fs-xs) var(--font-hand);
+  color: var(--pencil);
+}
+.previewWide {
+  width: 260px;
+}

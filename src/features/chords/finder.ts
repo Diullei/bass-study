@@ -12,7 +12,7 @@ export const TOP_FRET = 19
  * Past about fret 16 the neck meets the body: the thumb leaves the back of the neck and the hand comes round the
  * cutaway. The G string stays easy to reach; each lower string is further round, so it costs more.
  */
-const heel = (S: number[], fs: number[]) => S.reduce((c, str, i) => c + (fs[i] > 16 ? (fs[i] - 16) * (0.3 + 0.25 * (4 - str)) : 0), 0)
+const heel = (S: number[], fs: number[]) => S.reduce((c, str, i) => c + (fs[i] > 16 ? (fs[i] - 16) * (0.3 + 0.25 * (OPEN.length - 1 - str)) : 0), 0)
 /** The width of a fret in the middle of the neck (frets 5 to 8), in mm: the unit the hand's width is counted in. */
 const MID_FRET = 35
 
@@ -152,8 +152,16 @@ export function degreeSets(c: ChordSym, layer: Layer, dom: string[]): string[][]
   }
 }
 
-/** Which strings a layer may use (low to high indexes). Null = any. */
-const STRINGS: Record<Layer, number[] | null> = { root2: null, pair: [3, 4], shell: null, grand: null, rootless: [1, 2, 3, 4], grid: [1, 2, 3, 4], quartal: [1, 2, 3, 4], triad: [1, 2, 3, 4] }
+/**
+ * Which strings a layer may use, by how high the string is tuned (MIDI of the open string), so it means the same on any bass:
+ * the guide-tone pair lives on the strings from about D2 up (D and G on a B E A D G bass, also a high C string);
+ * the shapes without a root stay off a low B. Null = any string.
+ */
+const FLOOR: Record<Layer, number | null> = { root2: null, pair: 36, shell: null, grand: null, rootless: 26, grid: 26, quartal: 26, triad: 26 }
+const stringsFor = (layer: Layer | null) => {
+  const f = layer ? FLOOR[layer] : null
+  return OPEN.map((o, i) => (f == null || o >= f ? i : -1)).filter((i) => i >= 0)
+}
 
 export interface Found {
   shape: string
@@ -189,13 +197,14 @@ export function find(root: number, degs: string[], layer: Layer | null = null, l
   const pcs = degs.map((d) => (root + DEG[d]) % 12)
   const n = degs.length
   const out: Found[] = []
-  const allowed = (layer && STRINGS[layer]) || [0, 1, 2, 3, 4]
+  const allowed = stringsFor(layer)
   // fourths and triads may put any note at the bottom: the root is not the bass of the shape
   const free = layer === 'quartal' || layer === 'triad'
   const hasRoot = !free && degs.includes('R')
   for (const strs of combos(allowed.length, n)) {
     const S = strs.map((i) => allowed[i])
-    if (layer === 'grid' && S.join() !== '1,2,3,4') continue
+    // the grid: four neighbouring strings
+    if (layer === 'grid' && (S.length !== 4 || S[3] - S[0] !== 3)) continue
     for (const order of perms([...Array(n).keys()])) {
       if (hasRoot && degs[order[0]] !== 'R') continue
       // a stack of fourths keeps its order; a triad may turn (its inversions) but not skip a string
@@ -223,7 +232,7 @@ export function find(root: number, degs: string[], layer: Layer | null = null, l
             if (rootLow && iv >= 8) continue
             if (LIMITS[iv] != null && ps[k - 1] < LIMITS[iv]) mud += LIMITS[iv] - ps[k - 1]
           }
-          const frets: (number | null)[] = [null, null, null, null, null]
+          const frets: (number | null)[] = OPEN.map(() => null)
           S.forEach((s, k) => (frets[s] = fs[k]))
           const gaps = S[n - 1] - S[0] + 1 - n
           const h = hold(S, fs, hand)
@@ -309,7 +318,7 @@ export function voiceLead(syms: string[], layer: Layer, pref: DomColour = 'auto'
     return { best, why: dc?.why }
   })
   if (cands.some((x) => !x.best.length)) {
-    return C.map((c, i) => ({ sym: c.sym, shape: cands[i].best[0]?.f.shape ?? 'x-x-x-x-x', degs: cands[i].best[0]?.f.degs ?? [], why: cands[i].why }))
+    return C.map((c, i) => ({ sym: c.sym, shape: cands[i].best[0]?.f.shape ?? OPEN.map(() => 'x').join('-'), degs: cands[i].best[0]?.f.degs ?? [], why: cands[i].why }))
   }
   // Viterbi over the candidates
   let cost = cands[0].best.map((x) => x.own)

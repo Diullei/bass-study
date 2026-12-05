@@ -28,7 +28,7 @@ export function OnBass({ chords, title, layer = 'shell', caption, row, scale }: 
       syms.forEach(parseSym)
       // chords to compare are voiced one by one, around the same place on the neck
       const V = row ? syms.flatMap((x) => voiceLead([x], layer, 'auto', 9, 'near', hand)) : voiceLead(syms, layer, 'auto', 9, 'near', hand)
-      if (V.some((v) => v.shape === 'x-x-x-x-x')) return null
+      if (V.some((v) => v.shape.split('-').every((t) => t === 'x'))) return null
       return V.slice(0, 16).map((v) => `${v.sym} | ${v.shape} | ${v.degs.join(' ')}`)
     } catch {
       return null

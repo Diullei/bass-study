@@ -13,6 +13,9 @@ import { progressionScales } from './scales'
 import { PenKey, Progression, ShapeCard } from './Shapes'
 import { analyse, bandsOf, DEG, FAM, parseSym, pitchName, STRING_NAMES } from './voicing'
 import s from './Chords.module.css'
+import { TuningNote } from './TuningNote'
+import { retuneShape } from './retune'
+import { INST } from '../../theory/instrument'
 
 const Page = ({ label, title, lead, children }: { label: string; title: string; lead: string; children: React.ReactNode }) => (
   <Notebook>
@@ -24,6 +27,7 @@ const Page = ({ label, title, lead, children }: { label: string; title: string; 
         <Lead>
           <CText text={lead} />
         </Lead>
+        <TuningNote />
       </Section>
       {children}
     </main>
@@ -262,7 +266,7 @@ export function FinderPage() {
 /** /chords/checker — the method's checks on any shape you type. */
 export function CheckerPage() {
   const [sym, setSym] = useState('Cmaj7')
-  const [shape, setShape] = useState('x-8-x-9-9')
+  const [shape, setShape] = useState(() => retuneShape('x-8-x-9-9'))
   const F = useFingers()
   const r = useMemo(() => {
     try {
@@ -275,7 +279,7 @@ export function CheckerPage() {
     <Page
       label="Tool"
       title="Shape checker"
-      lead="Type a chord and frets, low string to high (B‑E‑A‑D‑G). The checker works out every note and degree from the frets and tests the shape the way every shape in this method was tested: each note must belong to the chord, the hand must reach it (measured in millimetres at that place on the neck: about four frets in the middle, five and more above the 12th fret), and neighbours below their clear floor are flagged ([[Law2]]). What it cannot test is how the shape feels in your hand and sounds through your rig: those two tests are yours."
+      lead={`Type a chord and frets, low string to high (${INST.names.join('‑')}, your bass).`+" The checker works out every note and degree from the frets and tests the shape the way every shape in this method was tested: each note must belong to the chord, the hand must reach it (measured in millimetres at that place on the neck: about four frets in the middle, five and more above the 12th fret), and neighbours below their clear floor are flagged ([[Law2]]). What it cannot test is how the shape feels in your hand and sounds through your rig: those two tests are yours."}
     >
       <Section>
         <FieldGrid>

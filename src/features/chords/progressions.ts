@@ -1,3 +1,4 @@
+import { onTheBass } from './retune'
 /** Progressions for the generator and the test page, written in one key and transposed by letter (so spelling stays right). */
 
 const LET = 'CDEFGAB'
@@ -110,7 +111,7 @@ export function progIn(p: Prog, key: string): string[][] {
  * Appendix B: the four test progressions, with the baseline shells of the method.
  * They come back at the end of every part, each time with the new layer.
  */
-export const TESTS: { id: string; name: string; bars: string; note: string }[] = [
+export const TESTS: { id: string; name: string; bars: string; note: string }[] = onTheBass([
   { id: 't1', name: '1. II–V–I in C', bars: 'Dm7:x-10-x-10-10 | G7:x-x-10-9-10 | Cmaj7:x-8-x-9-9 | Cmaj7:x-8-x-9-9', note: 'Form A, B, A: the roots cross the strings, the upper pair barely moves.' },
   { id: 't2', name: '2. II–V–I in B♭', bars: 'Cm7:13-x-x-13-15 | F7:x-13-x-13-14 | B♭maj7:11-x-x-12-14 | B♭maj7:11-x-x-12-14', note: 'Form C, A, C: the B string keeps the hand high.' },
   { id: 't3', name: '3. Minor II–V–I in C minor', bars: 'Dm7♭5:x-10-11-10-10 | G7:x-x-10-9-10 | Cm6:x-8-x-7-8 | Cm6:x-8-x-7-8', note: 'The ♭5 fills the skipped string of the half-diminished chord.' },
@@ -120,4 +121,4 @@ export const TESTS: { id: string; name: string; bars: string; note: string }[] =
     bars: 'F7:6-x-x-7-8 | B♭7:x-6-x-6-7 | F7:6-x-x-7-8 | F7:6-x-x-7-8 | B♭7:x-6-x-6-7 | B♭7:x-6-x-6-7 | F7:6-x-x-7-8 | F7:6-x-x-7-8 | C7:x-8-x-8-9 | B♭7:x-6-x-6-7 | F7:6-x-x-7-8 | C7:x-8-x-8-9',
     note: 'One hand position, frets 6 to 9.',
   },
-]
+])

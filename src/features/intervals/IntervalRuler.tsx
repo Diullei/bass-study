@@ -3,6 +3,7 @@ import { audioContext, bassTone } from '../../audio/synth'
 import { Fretboard } from '../../notation/Fretboard'
 import { cx } from '../../ui'
 import s from './IntervalRuler.module.css'
+import { INST, REF } from '../../theory/instrument'
 
 /** Degree name of each half step, two octaves. `major`: a degree of the major scale. */
 const DEGREES: { n: number; name: string; major: boolean; also?: string }[] = [
@@ -58,6 +59,7 @@ export function IntervalRuler({ value, onChange }: { value?: number; onChange?: 
   const [own, setOwn] = useState(10)
   const pick = value != null && DEGREES[value] ? value : own
   const setPick = (n: number) => (onChange ? onChange(n) : setOwn(n))
+  const lawNeck = INST.fourths && INST.open.length >= 5
   const d = DEGREES[pick]
   const S = splits(d.n)
   const play = (n: number) => {
@@ -120,7 +122,9 @@ export function IntervalRuler({ value, onChange }: { value?: number; onChange?: 
             </div>
             <div className={s.neck}>
               <Fretboard
-                strings={5}
+                // a picture of Law 1: on the current bass when it is tuned in fourths and has the strings, else on B E A D G
+                strings={lawNeck ? INST.open.length : 5}
+                names={lawNeck ? INST.names : REF.ids}
                 from={5}
                 to={11}
                 allNumbers

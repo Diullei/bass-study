@@ -1,7 +1,9 @@
 import { useShapeStyle } from '../state/prefs'
 import s from './ShapeRef.module.css'
+import { INST } from '../theory/instrument'
 
-const NAMES = ['B', 'E', 'A', 'D', 'G']
+/** String names of the current bass (a shape with another number of strings gets standard names). */
+const namesOf = (n: number) => (n === INST.names.length ? INST.names : ({ 4: ['E', 'A', 'D', 'G'], 6: ['B', 'E', 'A', 'D', 'G', 'C'] } as Record<number, string[]>)[n] ?? ['B', 'E', 'A', 'D', 'G'])
 
 export interface ShapeRefProps {
   /** Frets low string to high, e.g. "x-8-7-x-x"; "0" open, "h7" a harmonic, "a9" an artificial harmonic. */
@@ -12,7 +14,7 @@ export interface ShapeRefProps {
 
 const say = (toks: string[]) =>
   toks
-    .map((t, i) => (t === 'x' ? '' : `${NAMES[i]} ${t.startsWith('h') ? `harmonic ${t.slice(1)}` : t.startsWith('a') ? `fret ${t.slice(1)} as an artificial harmonic` : t === '0' ? 'open' : `fret ${t}`}`))
+    .map((t, i) => (t === 'x' ? '' : `${namesOf(toks.length)[i]} ${t.startsWith('h') ? `harmonic ${t.slice(1)}` : t.startsWith('a') ? `fret ${t.slice(1)} as an artificial harmonic` : t === '0' ? 'open' : `fret ${t}`}`))
     .filter(Boolean)
     .join(', ')
 
@@ -27,15 +29,16 @@ function Glyph({ toks }: { toks: string[] }) {
   const sp = 5
   const left = 5
   const W = left + n * fw + 2
-  const H = 4 * sp + 6
-  const y = (str: number) => 3 + (4 - str) * sp
+  const top = toks.length - 1
+  const H = top * sp + 6
+  const y = (str: number) => 3 + (top - str) * sp
   return (
     <svg className={s.glyph} viewBox={`0 0 ${W} ${H}`} style={{ width: `${W / 15}em` }} aria-hidden>
       {toks.map((t, i) => (
         <line key={i} className={t === 'x' ? s.gMute : s.gString} x1={left} y1={y(i)} x2={W - 1} y2={y(i)} />
       ))}
       {Array.from({ length: n + 1 }, (_, k) => (
-        <line key={k} className={k === 0 && from === 1 ? s.gNut : s.gWire} x1={left + k * fw} y1={y(4)} x2={left + k * fw} y2={y(0)} />
+        <line key={k} className={k === 0 && from === 1 ? s.gNut : s.gWire} x1={left + k * fw} y1={y(top)} x2={left + k * fw} y2={y(0)} />
       ))}
       {toks.map((t, i) => {
         if (t === 'x') return null
@@ -49,8 +52,8 @@ function Glyph({ toks }: { toks: string[] }) {
   )
 }
 
-/** Text that is a chord shape: four or five fret tokens joined by hyphens. */
-export const IS_SHAPE = /^(?:x|[ha]?\d{1,2})(?:-(?:x|[ha]?\d{1,2})){4}$/
+/** Text that is a chord shape: four to six fret tokens joined by hyphens. */
+export const IS_SHAPE = /^(?:x|[ha]?\d{1,2})(?:-(?:x|[ha]?\d{1,2})){3,5}$/
 
 /**
  * A chord shape named inside a sentence or under a diagram. One look for the whole notebook,
@@ -60,6 +63,7 @@ export function ShapeRef({ shape, variant: given }: ShapeRefProps) {
   const [setting] = useShapeStyle()
   const variant = given ?? setting
   const toks = shape.split('-')
+  const names = namesOf(toks.length)
   const title = say(toks)
   const fret = (t: string) => (t === 'x' ? '×' : t.startsWith('h') ? `◇${t.slice(1)}` : t.startsWith('a') ? `${t.slice(1)}◆` : t)
   if (variant === 'a')
@@ -67,7 +71,7 @@ export function ShapeRef({ shape, variant: given }: ShapeRefProps) {
       <span className={s.a} title={title}>
         {toks.map((t, i) => (
           <span key={i} className={t === 'x' ? s.aOff : s.aOn}>
-            <i>{NAMES[i]}</i>
+            <i>{names[i]}</i>
             <b>{fret(t)}</b>
           </span>
         ))}
@@ -81,7 +85,7 @@ export function ShapeRef({ shape, variant: given }: ShapeRefProps) {
             <span key={i} className={s.bOff} />
           ) : (
             <span key={i} className={s.bOn}>
-              <i>{NAMES[i]}</i>
+              <i>{names[i]}</i>
               <b>{fret(t)}</b>
             </span>
           ),

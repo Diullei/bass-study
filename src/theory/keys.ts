@@ -1,4 +1,5 @@
 import { iv, mod, nm, NAT, parseName, pc, type Note } from './notes'
+import { INST, onInstrument } from './instrument'
 
 export interface Key {
   name: string
@@ -59,6 +60,12 @@ export function spellPc(p: number, K: Pick<Key, 'scale' | 'flat'>, pref?: SpellP
   return { l: 0, a: 0 }
 }
 
-/** Open-string MIDI numbers (written pitch — an octave above sounding). */
-export const OPEN = { B: 35, E: 40, A: 45, D: 50, G: 55 } as const
-export type StringName = keyof typeof OPEN
+export type StringName = 'B' | 'E' | 'A' | 'D' | 'G' | 'C'
+/**
+ * Open-string MIDI numbers (written pitch — an octave above sounding), by the standard name of the string.
+ * They follow the tuning of the current bass (theory/instrument): an E string tuned down to D is OPEN.E = 38.
+ */
+export const OPEN: Record<StringName, number> = { B: 35, E: 40, A: 45, D: 50, G: 55, C: 60 }
+const syncOpen = () => INST.ids.forEach((id, i) => (OPEN[id as StringName] = INST.open[i] + 12))
+syncOpen()
+onInstrument(syncOpen)
