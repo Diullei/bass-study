@@ -1,0 +1,726 @@
+/* The chord fitter: a sheet for the chord, the whole neck with the hand window, the answer. Slate index tab. */
+
+.sheet,
+.neckSheet,
+.answer {
+  position: relative;
+  margin: var(--sp-5) 0;
+  padding: var(--sp-4) var(--sp-5);
+  background: var(--paper-sheet);
+  border: 1.5px solid var(--paper-edge);
+  border-radius: 6px;
+  box-shadow: var(--shadow-sheet);
+}
+.sheet::before {
+  /* a strip of tape holding the sheet */
+  content: '';
+  position: absolute;
+  top: -10px;
+  left: 50%;
+  width: 96px;
+  height: 20px;
+  transform: translateX(-50%) rotate(-2deg);
+  background: var(--tape);
+}
+
+/* ── the chord ── */
+.inputRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--sp-3) var(--sp-4);
+}
+.inputLabel {
+  font: 700 var(--fs-md) var(--font-hand);
+  color: var(--pencil);
+  padding-bottom: 10px;
+}
+.input {
+  flex: 1 1 320px;
+  min-width: 0;
+  padding: 2px 6px 4px;
+  font: 700 40px/1.2 var(--font-hand);
+  color: var(--ink);
+  background: transparent;
+  border: none;
+  border-bottom: 2.5px solid var(--ink-soft);
+  border-radius: 0;
+  outline: none;
+  transition: border-color 0.15s, background 0.15s;
+}
+.input:focus {
+  border-bottom-color: var(--blue-pen);
+  background: linear-gradient(to top, color-mix(in srgb, var(--highlighter), transparent 55%) 0 12px, transparent 12px);
+}
+.input::placeholder {
+  color: var(--pencil-light);
+  font-weight: 400;
+  font-size: 26px;
+}
+.inputBad {
+  border-bottom-color: var(--red-pen);
+  text-decoration: underline wavy var(--red-pen) 1.5px;
+  text-underline-offset: 8px;
+}
+.playBtns {
+  display: flex;
+  gap: var(--sp-2);
+  padding-bottom: 6px;
+}
+.error {
+  margin: var(--sp-3) 0 0;
+  font: 400 var(--fs-md) var(--font-hand);
+  color: var(--red-pen);
+}
+
+.reading {
+  margin-top: var(--sp-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  animation: fadeIn 0.18s ease;
+}
+.readHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--sp-3);
+}
+.symbol {
+  font: 700 var(--fs-xl) var(--font-hand);
+  color: var(--ink);
+}
+.qname {
+  font: 400 var(--fs-md) var(--font-hand);
+  color: var(--pencil);
+}
+.readNote {
+  margin: 0;
+  font: 400 var(--fs-sm) var(--font-hand);
+  color: var(--purple-pen);
+}
+.tones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.tone {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 46px;
+  padding: 3px 8px 2px;
+  border: 1.8px solid var(--ink-soft);
+  border-radius: var(--wobble-3);
+  background: var(--paper-sheet);
+  line-height: 1.1;
+}
+.tone b {
+  font: 700 var(--fs-lg) var(--font-hand);
+  color: inherit;
+}
+.tone i {
+  font: 400 var(--fs-xs) var(--font-hand);
+  font-style: normal;
+  color: var(--pencil);
+}
+.toneRoot {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--paper-sheet);
+}
+.toneRoot i {
+  color: color-mix(in srgb, var(--paper-sheet), transparent 25%);
+}
+.toneGuide {
+  color: var(--green-pen);
+  border-color: var(--green-pen);
+}
+.toneColour {
+  color: var(--blue-pen);
+  border-color: var(--blue-pen);
+}
+.toneBass {
+  color: var(--purple-pen);
+  border-color: var(--purple-pen);
+  border-style: dashed;
+}
+.toneSoft {
+  opacity: 0.55;
+  border-style: dashed;
+}
+/* the note that must sound lowest: underlined */
+.toneLow {
+  box-shadow: 0 4px 0 -1px var(--highlighter-strong);
+}
+
+.chips {
+  margin-top: var(--sp-3);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.chipsLabel {
+  font: 400 var(--fs-xs) var(--font-hand);
+  color: var(--pencil);
+  margin: 0 2px 0 6px;
+}
+.chipsLabel:first-child {
+  margin-left: 0;
+}
+.chip {
+  padding: 1px 10px;
+  font: 700 var(--fs-sm) var(--font-hand);
+  color: var(--ink-soft);
+  background: var(--paper);
+  border: 1.2px dashed var(--pencil-light);
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background 0.12s, transform 0.12s;
+}
+.chip:hover {
+  background: var(--highlighter);
+  transform: translateY(-1px);
+}
+.strChip {
+  min-width: 38px;
+  padding: 2px 10px;
+  font: 700 var(--fs-sm) var(--font-hand);
+  color: var(--ink);
+  background: var(--paper-sheet);
+  border: 2px solid var(--ink-soft);
+  border-radius: var(--wobble-3);
+  cursor: pointer;
+}
+.strChip:hover {
+  background: var(--highlighter);
+}
+.strChipOff {
+  color: var(--pencil-light);
+  border: 1.5px dashed var(--pencil-light);
+  text-decoration: line-through var(--red-pen) 2px;
+}
+.strChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.chipRecent {
+  border-style: solid;
+  border-color: var(--tab-slate);
+  background: color-mix(in srgb, var(--tab-slate), transparent 50%);
+}
+
+/* ── settings ── */
+.opts {
+  margin-top: var(--sp-4);
+  padding-top: var(--sp-3);
+  border-top: 1.5px dashed var(--rule);
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--sp-3) var(--sp-5);
+}
+@media (max-width: 820px) {
+  .opts {
+    grid-template-columns: 1fr;
+  }
+}
+.opt {
+  display: grid;
+  grid-template-columns: 74px 1fr;
+  align-items: start;
+  gap: var(--sp-2);
+}
+.optLabel {
+  padding-top: 5px;
+  font: 700 var(--fs-sm) var(--font-hand);
+  color: var(--ink-soft);
+}
+.optCtl {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.optHint {
+  font: 400 var(--fs-xs) var(--font-hand);
+  color: var(--pencil);
+  min-height: 1.3em;
+}
+.checks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) var(--sp-4);
+}
+
+/* ── the neck ── */
+.neckSheet {
+  padding: var(--sp-3) var(--sp-4) var(--sp-2);
+}
+.neckBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2) var(--sp-4);
+}
+.neckTitle {
+  font: 700 var(--fs-md) var(--font-hand);
+  color: var(--ink);
+  margin-right: var(--sp-3);
+}
+.reach {
+  font: 400 var(--fs-sm) var(--font-hand);
+}
+.reach::before {
+  content: '';
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 6px;
+  border-radius: 50%;
+  vertical-align: 1px;
+  background: currentColor;
+}
+.reach_easy {
+  color: var(--green-pen);
+}
+.reach_stretch {
+  color: #a8740c;
+}
+.reach_wide {
+  color: var(--purple-pen);
+}
+.winBtns {
+  display: flex;
+  gap: 6px;
+}
+.neckWrap {
+  overflow-x: auto;
+  margin: var(--sp-2) calc(-1 * var(--sp-2)) 0;
+}
+.neckHelp {
+  margin: 2px 0 0;
+  font: 400 var(--fs-xs) var(--font-hand);
+  color: var(--pencil-light);
+}
+
+.neck {
+  display: block;
+  width: 100%;
+  min-width: 860px;
+  height: auto;
+  user-select: none;
+  touch-action: none;
+  cursor: crosshair;
+}
+.board {
+  fill: color-mix(in srgb, var(--desk), var(--paper-sheet) 55%);
+}
+.inlay {
+  fill: var(--paper-sheet);
+  stroke: var(--paper-edge);
+}
+.nut {
+  stroke: var(--ink-soft);
+  stroke-width: 5;
+  stroke-linecap: round;
+}
+.wire {
+  stroke: var(--staff);
+  stroke-width: 1.6;
+}
+.str {
+  stroke: var(--ink-soft);
+  opacity: 0.75;
+}
+.sToggle {
+  cursor: pointer;
+  outline: none;
+}
+.sToggle rect {
+  fill: transparent;
+  stroke: transparent;
+  transition: fill 0.12s;
+}
+.sToggle:hover rect,
+.sToggle:focus-visible rect {
+  fill: var(--highlighter);
+  stroke: var(--pencil-light);
+}
+.sStrike {
+  stroke: var(--red-pen);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.strOff > .str {
+  opacity: 0.25;
+  stroke-dasharray: 4 5;
+}
+.neck .strOff .sname {
+  fill: var(--pencil-light);
+}
+.neck .sname {
+  font: 700 13px var(--font-hand);
+  fill: var(--pencil);
+}
+.neck .fnum {
+  font: 700 11px var(--font-hand);
+  fill: var(--pencil-light);
+  transition: fill 0.15s;
+}
+.neck .fnumOn {
+  fill: var(--ink);
+}
+
+/* the hand window: highlighter over the neck, with two grips */
+.win {
+  outline: none;
+  cursor: grab;
+}
+.dragging .win,
+.dragging {
+  cursor: grabbing;
+}
+.winBody {
+  fill: var(--highlighter);
+  fill-opacity: 0.42;
+  stroke: var(--ink-soft);
+  stroke-width: 2;
+  transition: x 0.16s ease, width 0.16s ease, fill-opacity 0.15s;
+}
+.win_stretch .winBody {
+  fill: #ffcf6e;
+  stroke-dasharray: 7 4;
+}
+.win_wide .winBody {
+  fill: color-mix(in srgb, var(--purple-pen), white 75%);
+  stroke: var(--purple-pen);
+  stroke-dasharray: 7 4;
+}
+.win:hover .winBody {
+  fill-opacity: 0.55;
+}
+.win:focus-visible .winBody {
+  stroke: var(--blue-pen);
+  stroke-width: 3;
+}
+.dragging .winBody {
+  transition: none;
+  fill-opacity: 0.6;
+}
+.winTag rect {
+  fill: var(--ink);
+  transition: x 0.16s ease;
+}
+.neck .winTag text {
+  font: 700 12px var(--font-hand);
+  fill: var(--paper-sheet);
+}
+.dragging .winTag rect {
+  transition: none;
+}
+.handle {
+  cursor: ew-resize;
+}
+.handle rect {
+  fill: var(--paper-sheet);
+  stroke: var(--ink-soft);
+  stroke-width: 1.8;
+  transition: x 0.16s ease, fill 0.12s;
+}
+.handle line {
+  stroke: var(--pencil);
+  stroke-width: 1.4;
+  stroke-linecap: round;
+}
+.handle:hover rect {
+  fill: var(--highlighter-strong);
+}
+.dragging .handle rect {
+  transition: none;
+}
+
+/* where the shape is, when it is outside the window */
+.target rect {
+  fill: none;
+  stroke: var(--purple-pen);
+  stroke-width: 2;
+  stroke-dasharray: 5 4;
+}
+.target path {
+  fill: none;
+  stroke: var(--purple-pen);
+  stroke-width: 2;
+}
+.target .arrowHead {
+  fill: var(--purple-pen);
+  stroke: none;
+}
+
+/* every chord tone: a small soft square, never mistaken for a note of the shape */
+.ghost {
+  opacity: 0.32;
+  transition: opacity 0.15s;
+}
+.ghostIn {
+  opacity: 0.62;
+}
+.ghost rect {
+  fill: color-mix(in srgb, currentColor 12%, var(--paper-sheet));
+  stroke: currentColor;
+  stroke-width: 1;
+}
+.neck .ghost text {
+  font: 700 8.5px var(--font-hand);
+  fill: currentColor;
+}
+.ghostRoot rect {
+  fill: color-mix(in srgb, currentColor 40%, var(--paper-sheet));
+}
+
+/* the notes of the shape */
+.dot {
+  animation: pop 0.22s cubic-bezier(0.3, 1.6, 0.5, 1) both;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.dot > circle {
+  fill: var(--paper-sheet);
+  stroke: currentColor;
+  stroke-width: 2.2;
+}
+.neck .dot > text {
+  font: 700 11px var(--font-hand);
+  fill: currentColor;
+}
+.dotRoot > circle {
+  fill: currentColor;
+}
+.neck .dotRoot > text {
+  fill: var(--paper-sheet);
+}
+.finger circle {
+  fill: var(--sticky);
+  stroke: var(--pencil);
+  stroke-width: 1;
+}
+.neck .finger text {
+  font: 700 9.5px var(--font-hand);
+  fill: var(--ink);
+}
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(-3px);
+  }
+}
+
+/* ── the answer ── */
+.status {
+  display: flex;
+  gap: var(--sp-3);
+  align-items: flex-start;
+  padding: var(--sp-3) var(--sp-4);
+  border-radius: var(--wobble-1);
+  font: 400 var(--fs-md) var(--font-hand);
+  animation: fadeIn 0.2s ease;
+}
+.status p {
+  margin: 4px 0 0;
+  font-size: var(--fs-sm);
+}
+.status b {
+  font-size: var(--fs-md);
+}
+.statusMark {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  font: 700 20px var(--font-hand);
+  color: var(--paper-sheet);
+}
+.statusYes {
+  background: var(--sticky-green);
+  border: 1.5px solid var(--sticky-green-edge);
+}
+.statusYes .statusMark {
+  background: var(--green-pen);
+}
+.statusNear {
+  background: var(--sticky);
+  border: 1.5px solid var(--sticky-edge);
+}
+.statusNear .statusMark {
+  background: var(--purple-pen);
+}
+.statusNo {
+  background: var(--red-pen-soft);
+  border: 1.5px solid color-mix(in srgb, var(--red-pen), white 60%);
+}
+.statusNo .statusMark {
+  background: var(--red-pen);
+}
+.fuller {
+  color: var(--ink-soft);
+}
+.tips {
+  margin-top: var(--sp-2);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--fs-sm);
+}
+
+.cols {
+  margin-top: var(--sp-4);
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  gap: var(--sp-5);
+}
+@media (max-width: 860px) {
+  .cols {
+    grid-template-columns: 1fr;
+  }
+}
+
+.detail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+.detailHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+}
+.detailSym {
+  font: 700 var(--fs-xl) var(--font-hand);
+  margin-right: var(--sp-2);
+}
+.tag {
+  padding: 0 8px;
+  font: 400 var(--fs-xs) var(--font-hand);
+  color: var(--ink-soft);
+  border: 1.2px solid var(--pencil-light);
+  border-radius: 999px;
+}
+.tagWarn {
+  color: var(--purple-pen);
+  border-color: var(--purple-pen);
+}
+.table {
+  border-collapse: collapse;
+  font: 400 var(--fs-sm) var(--font-hand);
+}
+.table th {
+  text-align: left;
+  font-weight: 400;
+  font-size: var(--fs-xs);
+  color: var(--pencil);
+  padding: 0 14px 2px 0;
+  border-bottom: 1.5px solid var(--ink-soft);
+}
+.table td {
+  padding: 3px 14px 3px 0;
+  border-bottom: 1px solid var(--rule-faint);
+  color: var(--ink);
+}
+.muted td {
+  color: var(--pencil-light);
+}
+.strName {
+  font-weight: 700;
+}
+.deg {
+  display: inline-block;
+  min-width: 30px;
+  padding: 0 6px;
+  text-align: center;
+  font-weight: 700;
+  border: 1.5px solid currentColor;
+  border-radius: 999px;
+}
+.degRoot {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--paper-sheet);
+}
+.degGuide {
+  color: var(--green-pen);
+}
+.degColour {
+  color: var(--blue-pen);
+}
+.degBass {
+  color: var(--purple-pen);
+}
+.words {
+  margin: 0;
+  max-width: 60ch;
+  font: 400 var(--fs-sm) var(--font-hand);
+  color: var(--ink-soft);
+}
+
+.alts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+.altTitle {
+  margin: var(--sp-2) 0 0;
+  font: 700 var(--fs-sm) var(--font-hand);
+  color: var(--pencil);
+}
+.altList {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 8px;
+}
+.alt {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  padding: 8px 10px;
+  text-align: left;
+  background: var(--paper);
+  border: 1.5px solid var(--paper-edge);
+  border-radius: 8px;
+  cursor: pointer;
+  transition: border-color 0.12s, transform 0.12s, box-shadow 0.12s;
+}
+.alt:hover {
+  border-color: var(--pencil-light);
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-note);
+}
+.altOn {
+  border-color: var(--ink);
+  background: color-mix(in srgb, var(--highlighter), var(--paper-sheet) 55%);
+}
+.altDegs {
+  font: 700 var(--fs-sm) var(--font-hand);
+  color: var(--ink);
+}
+.altMeta {
+  font: 400 var(--fs-xs) var(--font-hand);
+  color: var(--pencil);
+}

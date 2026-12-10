@@ -1,4 +1,4 @@
-import { useLefty } from '../state/prefs'
+import { useLefty, useLowTop } from '../state/prefs'
 import styles from './Fretboard.module.css'
 import { INST } from '../theory/instrument'
 
@@ -79,6 +79,8 @@ export interface FretboardProps {
   hand?: FretHand
   /** Mirror the neck (nut on the right), as a left-handed player sees it. Default: the notebook's left-handed setting. */
   lefty?: boolean
+  /** The lowest string on top. Default: the notebook's setting (off: the highest string on top, as in tab). */
+  lowTop?: boolean
   /** Make the neck answerable: called with the string and fret of the place that was clicked. */
   onPick?: (str: number, fret: number) => void
   /** Make the dots clickable: called with the index of the dot in `dots`. */
@@ -92,10 +94,12 @@ const STD: Record<number, string[]> = { 4: ['E', 'A', 'D', 'G'], 5: ['B', 'E', '
 const namesFor = (n: number) => (n === INST.names.length ? INST.names : (STD[n] ?? INST.names))
 const INLAY = [3, 5, 7, 9, 15, 17, 19, 21]
 
-/** A hand-drawn bass neck, G string on top (as in tab), with labelled dots. */
-export function Fretboard({ strings, names: namesProp, from = 0, to = 12, dots, muted = [], bands = [], barres = [], hand, lefty: leftyProp, allNumbers = false, onPick, onDot, className }: FretboardProps) {
+/** A hand-drawn bass neck, the highest string on top (as in tab) or, with the notebook's setting, the lowest, with labelled dots. */
+export function Fretboard({ strings, names: namesProp, from = 0, to = 12, dots, muted = [], bands = [], barres = [], hand, lefty: leftyProp, lowTop: lowTopProp, allNumbers = false, onPick, onDot, className }: FretboardProps) {
   const [leftySetting] = useLefty()
   const lefty = leftyProp ?? leftySetting
+  const [lowTopSetting] = useLowTop()
+  const lowTop = lowTopProp ?? lowTopSetting
   const NAMES = namesProp ?? namesFor(strings)
   const n = to - (from === 0 ? 1 : from) + 1
   const fw = 46
@@ -108,7 +112,9 @@ export function Fretboard({ strings, names: namesProp, from = 0, to = 12, dots, 
   const handH = hand ? 20 : 0
   const H = top + (strings - 1) * sp + 34 + handH
   const X = (x: number) => (lefty ? W - x : x)
-  const yOf = (s: number) => top + (strings - 1 - s) * sp
+  const yOf = (s: number) => top + (lowTop ? s : strings - 1 - s) * sp
+  /** The string drawn last, at the bottom of the neck. */
+  const bottom = top + (strings - 1) * sp
   // the space for fret f lies between wire f-1 and wire f; the first space is fret `from` (or 1 after the nut)
   const first = from === 0 ? 1 : from
   const cx = (f: number) => (f === 0 ? left - 14 : left + (f - first + 0.5) * fw)
@@ -129,9 +135,9 @@ export function Fretboard({ strings, names: namesProp, from = 0, to = 12, dots, 
           return <rect key={i} className={b.cls} x={Math.min(X(x0), X(x1))} y={yOf(b.str) - 8} width={x1 - x0} height={16} rx={6} />
         })}
       {/* nut or first wire */}
-      <path className={from === 0 ? styles.nut : styles.wire} d={`M${X(left)} ${top - 4} L${X(left + jit(1))} ${yOf(0) + 4}`} />
+      <path className={from === 0 ? styles.nut : styles.wire} d={`M${X(left)} ${top - 4} L${X(left + jit(1))} ${bottom + 4}`} />
       {wires.map((f) => (
-        <path key={f} className={styles.wire} d={`M${X(wireX(f))} ${top - 4} Q${X(wireX(f) + jit(f))} ${(top + yOf(0)) / 2} ${X(wireX(f) - jit(f + 3))} ${yOf(0) + 4}`} />
+        <path key={f} className={styles.wire} d={`M${X(wireX(f))} ${top - 4} Q${X(wireX(f) + jit(f))} ${(top + bottom) / 2} ${X(wireX(f) - jit(f + 3))} ${bottom + 4}`} />
       ))}
       {Array.from({ length: strings }, (_, s) => (
         <g key={s}>
@@ -172,7 +178,7 @@ export function Fretboard({ strings, names: namesProp, from = 0, to = 12, dots, 
       {hand && hand.to >= first && hand.from <= to && (
         <g className={`${styles.hand} ${hand.stretch ? styles.handStretch : ''}`}>
           {(() => {
-            const y = yOf(0) + 21
+            const y = bottom + 21
             const a = X(cx(Math.max(hand.from, first)) - fw / 2 + 6)
             const b = X(cx(Math.min(hand.to, to)) + fw / 2 - 6)
             return <path d={`M${a} ${y - 5} L${a} ${y} L${b} ${y} L${b} ${y - 5}`} />
@@ -180,7 +186,7 @@ export function Fretboard({ strings, names: namesProp, from = 0, to = 12, dots, 
           {Object.entries(hand.at)
             .filter(([f]) => +f >= first && +f <= to)
             .map(([f, who]) => (
-              <text key={f} x={X(cx(+f))} y={yOf(0) + 32} textAnchor="middle">
+              <text key={f} x={X(cx(+f))} y={bottom + 32} textAnchor="middle">
                 {who}
               </text>
             ))}

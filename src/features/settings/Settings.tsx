@@ -3,7 +3,7 @@ import { ChordShape } from '../../notation/ChordShape'
 import { FingerKey } from '../../notation/FingerKey'
 import { Fretboard } from '../../notation/Fretboard'
 import { ShapeRef } from '../../notation/ShapeRef'
-import { useHandSize, useInstrument, useLefty, useShapeStyle, useShowFingers } from '../../state/prefs'
+import { useHandSize, useInstrument, useLefty, useLowTop, useShapeStyle, useShowFingers } from '../../state/prefs'
 import { BASS_TYPES, INST, pitchLabel, TUNE_RANGE, type BassType } from '../../theory/instrument'
 import { fingersOf } from '../chords/fingers'
 import { info } from '../chords/render'
@@ -103,6 +103,26 @@ function LeftyControl() {
   )
 }
 
+function StringOrderControl() {
+  const [lowTop, setLowTop] = useLowTop()
+  return (
+    <div className={s.control}>
+      <Segmented
+        label="String order"
+        value={lowTop ? 'low' : 'high'}
+        options={[
+          { value: 'high', label: `${INST.names[INST.names.length - 1]} string on top (as in tab)` },
+          { value: 'low', label: `${INST.names[0]} string on top (as you look down)` },
+        ]}
+        onChange={(v) => setLowTop(v === 'low')}
+      />
+      <div className={s.preview} aria-hidden>
+        <ChordShape {...(({ shape, labels, pens, roots }) => ({ shape, labels, pens, roots }))(example())} />
+      </div>
+    </div>
+  )
+}
+
 function FingerPreview({ show }: { show: boolean }) {
   const [hand] = useHandSize()
   const E = example()
@@ -183,6 +203,13 @@ export const SETTINGS: SettingDef[] = [
     label: 'Neck orientation',
     help: 'Left-handed mirrors every neck in the notebook, nut on the right, as a left-handed player sees it. Tab and shape names (x-8-x-9-9) read the same both ways.',
     Control: LeftyControl,
+  },
+  {
+    id: 'lowTop',
+    group: 'Fretboards',
+    label: 'String order',
+    help: 'Which string is drawn at the top of every neck in the notebook. Tab puts the highest string on top, and so do the diagrams by default. Looking down at the bass while you play, the lowest string is the nearest to you, at the top: choose that to see the neck as you see your own. Tab under the staff and shape names (x-8-x-9-9, lowest string first) do not change.',
+    Control: StringOrderControl,
   },
   {
     id: 'shapeStyle',

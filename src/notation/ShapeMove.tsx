@@ -1,6 +1,6 @@
 import { Fretboard, type FretBarre, type FretDot, type FretHand } from './Fretboard'
 import { shapeDots } from './ChordShape'
-import { useLefty } from '../state/prefs'
+import { useLefty, useLowTop } from '../state/prefs'
 import styles from './Fretboard.module.css'
 import { INST } from '../theory/instrument'
 
@@ -65,6 +65,7 @@ export function pairVoices(from: string, to: string): Move[] {
 export function ShapeMove({ from, to, lefty: leftyProp, className }: ShapeMoveProps) {
   const [leftySetting] = useLefty()
   const lefty = leftyProp ?? leftySetting
+  const [lowTop] = useLowTop()
   const A = shapeDots(from.shape)
   const B = shapeDots(to.shape)
   const all = [...A, ...B].filter((n) => n.fret > 0).map((n) => n.fret)
@@ -113,11 +114,11 @@ export function ShapeMove({ from, to, lefty: leftyProp, className }: ShapeMovePr
   const X = (x: number) => (lefty ? W - x : x)
   const cx = (f: number) => (f === 0 ? left - 14 : left + (f - first + 0.5) * fw)
   const N = to.shape.split('-').length
-  const yOf = (s: number) => 14 + (N - 1 - s) * sp
+  const yOf = (s: number) => 14 + (lowTop ? s : N - 1 - s) * sp
   const arrows = moves.filter((m) => !m.held)
   return (
     <div className={`${styles.moveWrap} ${className ?? ''}`}>
-      <Fretboard strings={N} from={start} to={end} dots={[...aux, ...ghost, ...solid]} muted={muted} barres={to.barres} hand={to.hand} lefty={lefty} allNumbers />
+      <Fretboard strings={N} from={start} to={end} dots={[...aux, ...ghost, ...solid]} muted={muted} barres={to.barres} hand={to.hand} lefty={lefty} lowTop={lowTop} allNumbers />
       <svg className={styles.moveLayer} viewBox={`0 0 ${W} ${14 + (N - 1) * sp + 34 + (to.hand ? 20 : 0)}`} aria-hidden>
         <defs>
           <marker id="mv-head" viewBox="0 0 8 8" refX="6.5" refY="4" markerWidth="4" markerHeight="4" orient="auto-start-reverse">

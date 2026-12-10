@@ -51,6 +51,8 @@ export const KEYS = {
   intervalsPos: 'bs.intervals.pos',
   /** The left-handed view of every neck, for the whole notebook. */
   lefty: 'bs.lefty',
+  /** The lowest string on top of every neck (as the player looks down at the bass), instead of the highest (as in tab). */
+  lowTop: 'bs.lowTop',
   /** Fingering on chord diagrams: shown or not, and the hand size the fingering engine assumes. */
   fingers: 'bs.fingers',
   hand: 'bs.hand',
@@ -58,6 +60,8 @@ export const KEYS = {
   instrument: 'bs.instrument',
   /** How a chord shape is written inside text: 'a' five cells (default), 'b' one line, 'c' a tiny neck and the frets. */
   shapeStyle: 'bs.shapeStyle',
+  /** Chord fitter: the chord typed, the hand window, the voicing settings. */
+  fit: 'bs.fit',
   /** Backing track for practice: band feel and whether the written line is played. */
   backing: 'bs.backing',
 } as const

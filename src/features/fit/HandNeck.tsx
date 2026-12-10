@@ -1,0 +1,309 @@
+import { useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
+import { fretX, handReach, tipGap, type HandSize } from '../../theory/fingering'
+import { INST } from '../../theory/instrument'
+import { NECK_FRETS, type Win } from './fit'
+import s from './Fit.module.css'
+
+export interface NeckDot {
+  str: number
+  fret: number
+  label: string
+  pen?: string
+  root?: boolean
+  finger?: number
+  title?: string
+}
+
+interface Props {
+  win: Win
+  onWin: (w: Win) => void
+  /** The notes of the shape. */
+  dots: NeckDot[]
+  /** Every place of every chord tone: small and soft. */
+  ghosts: NeckDot[]
+  /** The frets of the shape when it lies outside the window. */
+  target?: { from: number; to: number; shift: number } | null
+  lefty: boolean
+  /** The lowest string on top. */
+  lowTop: boolean
+  /** Strings kept silent: drawn faint, their name struck through. */
+  off: number[]
+  /** Click on a string's name: silence it, or let it sound again. */
+  onToggleString: (str: number) => void
+  hand: HandSize
+}
+
+const W = 1000
+const NAME_X = 16
+const OPEN_X = 44
+const NUT_X = 64
+const END_X = W - 10
+const TOP = 46
+const GAP = 30
+const INLAY = [3, 5, 7, 9, 15, 17, 19, 21]
+const N = NECK_FRETS
+
+/**
+ * Where the wire of fret f sits. The real neck gets narrower up to the body; drawn exactly, the top frets would be too
+ * small to hold a dot. So the spacing is part real and part even: it still narrows, as the hand feels it.
+ */
+const wire = (f: number) => NUT_X + (END_X - NUT_X) * (0.6 * (fretX(f) / fretX(N)) + 0.4 * (f / N))
+const mid = (f: number) => (f === 0 ? OPEN_X : (wire(f - 1) + wire(f)) / 2)
+
+/** The fret space under x (1 … N). */
+const fretAt = (x: number) => {
+  for (let f = 1; f <= N; f++) if (x < wire(f)) return f
+  return N
+}
+
+type Drag = { mode: 'move' | 'left' | 'right'; grab: number; w: Win }
+
+/** The whole neck of the current bass, and the hand on it: a window to drag along the neck, and to widen or narrow at its edges. */
+export function HandNeck({ win, onWin, dots, ghosts, target, lefty, lowTop, off, onToggleString, hand }: Props) {
+  const svg = useRef<SVGSVGElement>(null)
+  const drag = useRef<Drag | null>(null)
+  const [dragging, setDragging] = useState(false)
+  const S = INST.open.length
+  const H = TOP + (S - 1) * GAP + 50
+  const yOf = (str: number) => TOP + (lowTop ? str : S - 1 - str) * GAP
+  const bottom = TOP + (S - 1) * GAP
+  const X = (x: number) => (lefty ? W - x : x)
+  const width = win.to - win.from
+
+  const svgX = (e: PointerEvent) => {
+    const r = svg.current!.getBoundingClientRect()
+    const x = ((e.clientX - r.left) / r.width) * W
+    return lefty ? W - x : x
+  }
+  const clampMove = (from: number) => {
+    const f = Math.max(1, Math.min(N - width, from))
+    return { from: f, to: f + width }
+  }
+
+  const start = (mode: Drag['mode']) => (e: PointerEvent) => {
+    e.stopPropagation()
+    e.preventDefault()
+    svg.current!.setPointerCapture(e.pointerId)
+    drag.current = { mode, grab: fretAt(svgX(e)) - win.from, w: win }
+    setDragging(true)
+  }
+  const onDown = (e: PointerEvent) => {
+    // a press on the neck outside the window brings the hand there (centred), and keeps dragging it
+    if (e.button !== 0) return
+    const f = fretAt(svgX(e))
+    const next = clampMove(f - Math.floor(width / 2))
+    onWin(next)
+    svg.current!.setPointerCapture(e.pointerId)
+    drag.current = { mode: 'move', grab: f - next.from, w: next }
+    setDragging(true)
+  }
+  const onMove = (e: PointerEvent) => {
+    const d = drag.current
+    if (!d) return
+    const f = fretAt(svgX(e))
+    let next: Win
+    if (d.mode === 'move') next = clampMove(f - d.grab)
+    else if (d.mode === 'left') next = { from: Math.max(1, Math.min(d.w.to, f)), to: d.w.to }
+    else next = { from: d.w.from, to: Math.min(N, Math.max(d.w.from, f)) }
+    if (next.from !== win.from || next.to !== win.to) onWin(next)
+  }
+  const onUp = () => {
+    drag.current = null
+    setDragging(false)
+  }
+  const onKey = (e: KeyboardEvent) => {
+    const dir = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
+    const d = lefty ? -dir : dir
+    if (d) {
+      e.preventDefault()
+      if (e.shiftKey) onWin({ from: win.from, to: Math.min(N, Math.max(win.from, win.to + d)) })
+      else onWin(clampMove(win.from + d))
+    } else if (e.key === 'Home') {
+      e.preventDefault()
+      onWin(clampMove(1))
+    } else if (e.key === 'End') {
+      e.preventDefault()
+      onWin(clampMove(N))
+    }
+  }
+
+  // how the window compares with the hand
+  const mm = tipGap(win.from, win.to)
+  const r = mm / handReach(hand)
+  const fit = win.from === win.to || r <= 0.85 ? 'easy' : r <= 1 ? 'stretch' : 'wide'
+
+  const x0 = wire(win.from - 1)
+  const x1 = wire(win.to)
+  const wy0 = TOP - 18
+  const wy1 = bottom + 18
+  const left = Math.min(X(x0), X(x1))
+  const right = Math.max(X(x0), X(x1))
+  const label = win.from === win.to ? `fret ${win.from}` : `frets ${win.from}–${win.to}`
+
+  return (
+    <svg
+      ref={svg}
+      className={`score ${s.neck} ${dragging ? s.dragging : ''}`}
+      viewBox={`0 0 ${W} ${H}`}
+      role="group"
+      aria-label="The neck and the hand window"
+      onPointerDown={onDown}
+      onPointerMove={onMove}
+      onPointerUp={onUp}
+      onPointerCancel={onUp}
+    >
+      {/* the wood */}
+      <rect className={s.board} x={Math.min(X(NUT_X), X(END_X))} y={TOP - 14} width={END_X - NUT_X} height={(S - 1) * GAP + 28} rx={4} />
+      {INLAY.map((f) => (
+        <circle key={f} className={s.inlay} cx={X(mid(f))} cy={TOP + ((S - 1) * GAP) / 2} r={5} />
+      ))}
+      {[12, 24].map((f) => (
+        <g key={f}>
+          <circle className={s.inlay} cx={X(mid(f))} cy={TOP + ((S - 1) * GAP) / 2 - GAP} r={5} />
+          <circle className={s.inlay} cx={X(mid(f))} cy={TOP + ((S - 1) * GAP) / 2 + GAP} r={5} />
+        </g>
+      ))}
+      <line className={s.nut} x1={X(NUT_X)} x2={X(NUT_X)} y1={TOP - 14} y2={bottom + 14} />
+      {Array.from({ length: N }, (_, i) => i + 1).map((f) => (
+        <line key={f} className={s.wire} x1={X(wire(f))} x2={X(wire(f))} y1={TOP - 14} y2={bottom + 14} />
+      ))}
+      {Array.from({ length: S }, (_, str) => (
+        <g key={str} className={off.includes(str) ? s.strOff : ''}>
+          <line className={s.str} style={{ strokeWidth: 0.9 + (S - 1 - str) * 0.35 }} x1={X(NUT_X - 6)} x2={X(END_X)} y1={yOf(str)} y2={yOf(str)} />
+          <g
+            className={s.sToggle}
+            role="switch"
+            tabIndex={0}
+            aria-checked={!off.includes(str)}
+            aria-label={`${INST.names[str]} string: ${off.includes(str) ? 'silent, click to let it sound' : 'may sound, click to keep it silent'}`}
+            onPointerDown={(e) => {
+              e.stopPropagation()
+              onToggleString(str)
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault()
+                onToggleString(str)
+              }
+            }}
+          >
+            <title>{off.includes(str) ? 'Silent: click to let this string sound' : 'Click to keep this string silent'}</title>
+            <rect x={X(NAME_X) - 13} y={yOf(str) - 11} width={26} height={22} rx={6} />
+            <text className={s.sname} x={X(NAME_X)} y={yOf(str) + 4} textAnchor="middle">
+              {INST.names[str]}
+            </text>
+            {off.includes(str) && <line className={s.sStrike} x1={X(NAME_X) - 9} x2={X(NAME_X) + 9} y1={yOf(str) + 6} y2={yOf(str) - 6} />}
+          </g>
+        </g>
+      ))}
+      {Array.from({ length: N }, (_, i) => i + 1).map((f) => (
+        <text key={f} className={`${s.fnum} ${f >= win.from && f <= win.to ? s.fnumOn : ''}`} x={X(mid(f))} y={H - 8} textAnchor="middle">
+          {f}
+        </text>
+      ))}
+
+      {/* where the shape is, when the hand must move to it */}
+      {target && (
+        <g className={s.target} pointerEvents="none">
+          <rect x={Math.min(X(wire(Math.max(1, target.from) - 1)), X(wire(target.to))) + 2} y={wy0 + 4} width={wire(target.to) - wire(Math.max(1, target.from) - 1) - 4} height={wy1 - wy0 - 8} rx={9} />
+          {(() => {
+            const a = X((x0 + x1) / 2)
+            const b = X((wire(Math.max(1, target.from) - 1) + wire(target.to)) / 2)
+            const y = H - 26
+            const dir = b > a ? 1 : -1
+            return (
+              <>
+                <path d={`M${a} ${y} L${b - dir * 6} ${y}`} />
+                <path className={s.arrowHead} d={`M${b} ${y} l${-dir * 8} -5 l0 10 Z`} />
+              </>
+            )
+          })()}
+        </g>
+      )}
+
+      {/* the hand window */}
+      <g
+        className={`${s.win} ${s['win_' + fit]}`}
+        tabIndex={0}
+        role="slider"
+        aria-label="Hand window: arrows move it, shift and arrows change its width"
+        aria-valuemin={1}
+        aria-valuemax={N}
+        aria-valuenow={win.from}
+        aria-valuetext={label}
+        onKeyDown={onKey}
+      >
+        <rect className={s.winBody} x={left} y={wy0} width={right - left} height={wy1 - wy0} rx={12} onPointerDown={start('move')} />
+        <g className={s.winTag} pointerEvents="none">
+          <rect x={(left + right) / 2 - 44} y={wy0 - 22} width={88} height={20} rx={10} />
+          <text x={(left + right) / 2} y={wy0 - 8} textAnchor="middle">
+            {label}
+          </text>
+        </g>
+        {(['left', 'right'] as const).map((side) => {
+          // the handle at the nut side is "left" in the model whatever the drawing's direction
+          const hx = side === 'left' ? X(x0 - 7) : X(x1 + 7)
+          return (
+            <g key={side} className={s.handle} onPointerDown={start(side)}>
+              <rect x={hx - 7} y={(wy0 + wy1) / 2 - 22} width={14} height={44} rx={7} />
+              <line x1={hx - 2} x2={hx - 2} y1={(wy0 + wy1) / 2 - 9} y2={(wy0 + wy1) / 2 + 9} />
+              <line x1={hx + 2} x2={hx + 2} y1={(wy0 + wy1) / 2 - 9} y2={(wy0 + wy1) / 2 + 9} />
+            </g>
+          )
+        })}
+      </g>
+
+      {/* every chord tone, soft */}
+      <g pointerEvents="none">
+        {ghosts.map((d, i) => {
+          const inWin = d.fret >= win.from && d.fret <= win.to
+          return (
+            <g key={i} className={`${s.ghost} ${d.pen ?? ''} ${inWin ? s.ghostIn : ''} ${d.root ? s.ghostRoot : ''}`}>
+              <rect x={X(mid(d.fret)) - 8} y={yOf(d.str) - 8} width={16} height={16} rx={4} />
+              <text x={X(mid(d.fret))} y={yOf(d.str) + 3.2} textAnchor="middle">
+                {d.label}
+              </text>
+            </g>
+          )
+        })}
+      </g>
+
+      {/* the shape */}
+      <g pointerEvents="none">
+        {dots.map((d, i) => {
+          const x = X(mid(d.fret))
+          const y = yOf(d.str)
+          return (
+            <g key={i} className={`${s.dot} ${d.pen ?? ''} ${d.root ? s.dotRoot : ''}`} style={{ animationDelay: `${i * 40}ms` }}>
+              {d.title && <title>{d.title}</title>}
+              <circle cx={x} cy={y} r={11.5} />
+              <text x={x} y={y + 4} textAnchor="middle">
+                {d.label}
+              </text>
+              {d.finger ? (
+                <g className={s.finger}>
+                  <circle cx={x + (lefty ? -12 : 12)} cy={y + 10} r={6.5} />
+                  <text x={x + (lefty ? -12 : 12)} y={y + 13.5} textAnchor="middle">
+                    {d.finger}
+                  </text>
+                </g>
+              ) : null}
+            </g>
+          )
+        })}
+      </g>
+    </svg>
+  )
+}
+
+/** "4 frets, 105 mm: the hand covers it without effort": the window against the hand, in words. */
+export function windowWords(win: Win, hand: HandSize): { text: string; tone: 'easy' | 'stretch' | 'wide' } {
+  const mm = Math.round(tipGap(win.from, win.to))
+  const reach = handReach(hand)
+  const r = mm / reach
+  const n = win.to - win.from + 1
+  const frets = `${n} fret${n > 1 ? 's' : ''}`
+  if (n === 1 || r <= 0.85) return { text: `${frets}, ${mm} mm from first to last finger: ${hand === 'large' ? 'a large' : 'your'} hand covers it without effort.`, tone: 'easy' }
+  if (r <= 1) return { text: `${frets}, ${mm} mm: a full stretch for ${hand === 'large' ? 'a large' : 'an average'} hand.`, tone: 'stretch' }
+  return { text: `${frets}, ${mm} mm: wider than one hand (${Math.round(reach)} mm). Any shape inside it still fits the hand on its own.`, tone: 'wide' }
+}

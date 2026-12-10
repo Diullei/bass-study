@@ -1,4 +1,4 @@
-import { useShapeStyle } from '../state/prefs'
+import { useLowTop, useShapeStyle } from '../state/prefs'
 import s from './ShapeRef.module.css'
 import { INST } from '../theory/instrument'
 
@@ -31,7 +31,8 @@ function Glyph({ toks }: { toks: string[] }) {
   const W = left + n * fw + 2
   const top = toks.length - 1
   const H = top * sp + 6
-  const y = (str: number) => 3 + (top - str) * sp
+  const [lowTop] = useLowTop()
+  const y = (str: number) => 3 + (lowTop ? str : top - str) * sp
   return (
     <svg className={s.glyph} viewBox={`0 0 ${W} ${H}`} style={{ width: `${W / 15}em` }} aria-hidden>
       {toks.map((t, i) => (

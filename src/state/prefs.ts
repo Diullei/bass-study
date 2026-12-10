@@ -39,6 +39,9 @@ function usePref<T>(key: string, read: () => T): [T, (v: T) => void] {
 /** The left-handed view: every neck mirrored, nut on the right, as a left-handed player sees it. */
 export const useLefty = () => usePref<boolean>(KEYS.lefty, () => load<boolean>(KEYS.lefty, load<boolean>('bs.chords.lefty', false)))
 
+/** The lowest string drawn on top of every neck, as the player sees the bass looking down at it. Off: the highest string on top, as in tab. */
+export const useLowTop = () => usePref<boolean>(KEYS.lowTop, () => load<boolean>(KEYS.lowTop, false))
+
 /** Show fretting-hand fingers (and barres) on chord diagrams. */
 export const useShowFingers = () => usePref<boolean>(KEYS.fingers, () => load<boolean>(KEYS.fingers, true))
 

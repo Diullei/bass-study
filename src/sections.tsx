@@ -20,6 +20,9 @@ import { StudiesRoutes } from './features/studies/StudiesRoutes'
 import { StudiesSummary } from './features/studies/StudiesSummary'
 import { STUDIES } from './features/studies/studies'
 import { STUDIES_PATH } from './features/studies/paths'
+import { FitRoutes } from './features/fit/FitRoutes'
+import { FitSummary } from './features/fit/FitSummary'
+import { FIT_PATH } from './features/fit/state'
 import { PENT_PATH } from './features/pentatonics/paths'
 import { PentRoutes } from './features/pentatonics/PentRoutes'
 import { PentSummary } from './features/pentatonics/PentSummary'
@@ -131,5 +134,17 @@ export const SECTIONS: NotebookSection[] = [
     meta: `${STUDIES.length} studies`,
     tab: 'var(--tab-sand)',
     tabLabel: 'Studies',
+  },
+  {
+    id: 'fit',
+    title: 'Chord Fitter',
+    blurb:
+      'Type any chord — extensions, alterations, slash bass, inversions — and put your hand anywhere on the neck. The fitter finds the best voicing under your fingers there (closed, open, drop 2, rootless …), the nearest place when it does not fit, or says it cannot be done.',
+    path: FIT_PATH,
+    routes: <FitRoutes />,
+    Summary: FitSummary,
+    meta: 'a tool',
+    tab: 'var(--tab-slate)',
+    tabLabel: 'Fit',
   },
 ]
