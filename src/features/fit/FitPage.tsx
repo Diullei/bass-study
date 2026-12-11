@@ -5,7 +5,10 @@ import { NotebookHeader } from '../shell/NotebookHeader'
 import { ShapeRef } from '../../notation/ShapeRef'
 import { useHandSize, useLefty, useLowTop, useShowFingers } from '../../state/prefs'
 import { parseChord, type ParsedChord, type PTone } from '../../theory/chordParse'
-import { fingeringWords, reachAt } from '../../theory/fingering'
+import { fingerings, fingeringWords, reachAt } from '../../theory/fingering'
+import { nameChord, type ChordName } from '../../theory/chordName'
+import { NameAnswer, readPlaced, writePlaced } from './NameMode'
+import { Composer } from './compose/Composer'
 import { INST } from '../../theory/instrument'
 import { nm } from '../../theory/notes'
 import { penOf } from '../chords/render'
@@ -74,6 +77,7 @@ export function FitPage() {
 
   // the address follows the chord, the window and the settings, so the page can be shared as it is
   useEffect(() => {
+    if (st.mode === 'compose') return
     const q = toQuery(st)
     if (q.toString() !== params.toString()) setParams(q, { replace: true })
   }, [st, params, setParams])
@@ -122,27 +126,119 @@ export function FitPage() {
   }, [chord, st.ghosts, st.labels, cur])
   const target = cur && cur.outside > 0 ? { from: cur.lo, to: cur.hi, shift: cur.shift } : null
 
+  // ── naming: the notes put on the neck, and what chord they are ──
+  const naming = st.mode === 'name'
+  const composing = st.mode === 'compose'
+  const placed = useMemo(() => readPlaced(st.placed), [st.placed])
+  const placedNotes = useMemo(() => placed.flatMap((f, str) => (f == null ? [] : [{ str, fret: f, midi: INST.open[str] + f }])), [placed])
+  const names = useMemo(() => nameChord(placedNotes.map((n) => n.midi), 8), [placedNotes])
+  const [namePick, setNamePick] = useState(0)
+  useEffect(() => setNamePick(0), [names])
+  const reading: ChordName | null = names[namePick] ?? null
+  const placedFing = useMemo(() => (placedNotes.length ? (fingerings(placedNotes.map((n) => ({ str: n.str, fret: n.fret })), hand)[0] ?? null) : null), [placedNotes, hand])
+  const place = (str: number, fret: number) => {
+    const next = [...placed]
+    next[str] = next[str] === fret ? null : fret
+    set({ placed: writePlaced(next) })
+  }
+  const nameDots: NeckDot[] = placedNotes.map((n, i) => {
+    const d = reading?.degrees[i]
+    const t = reading ? (reading.chord.tones.find((x) => x.pc === n.midi % 12) ?? (reading.chord.bass?.pc === n.midi % 12 ? reading.chord.bass : null)) : null
+    return {
+      str: n.str,
+      fret: n.fret,
+      label: d && st.labels === 'deg' ? d : t ? nm(t.note) : pitchName(n.midi).replace(/-?\d+$/, ''),
+      pen: d ? penOf(d) : undefined,
+      root: d === 'R',
+      finger: showFingers && placedFing ? placedFing.fingers[i] || undefined : undefined,
+      title: `${INST.names[n.str]} string, ${n.fret ? `fret ${n.fret}` : 'open'}: ${pitchName(n.midi)}${d ? ` (${d})` : ''}`,
+    }
+  })
+  const fitThis = (n: ChordName) => {
+    const fr = placedNotes.map((x) => x.fret).filter((f) => f > 0)
+    const from = fr.length ? Math.min(...fr) : 1
+    const to = Math.max(from + 3, fr.length ? Math.max(...fr) : 4)
+    setText(n.typed)
+    // the strings these notes were played on may sound again
+    set((p) => ({ mode: 'fit', chord: n.typed, win: { from, to: Math.min(NECK_FRETS, to) }, opts: { ...p.opts, off: p.opts.off.filter((x) => !placedNotes.some((pn) => pn.str === x)) } }))
+  }
+
   const play = (roll: boolean) => {
-    if (!cur) return
-    clip.once([{ notes: cur.notes.map((n, i) => ({ t: roll ? i * 0.3 : 0, midi: n.midi, dur: roll ? 3.6 - i * 0.3 : 3.6, vel: 0.8 })), cues: [], beats: 4 }], 90)
+    const ms = naming ? [...placedNotes].sort((a, b) => a.midi - b.midi).map((n) => n.midi) : (cur?.notes.map((n) => n.midi) ?? [])
+    if (!ms.length) return
+    clip.once([{ notes: ms.map((m, i) => ({ t: roll ? i * 0.3 : 0, midi: m, dur: roll ? 3.6 - i * 0.3 : 3.6, vel: 0.8 })), cues: [], beats: 4 }], 90)
   }
 
   const ww = windowWords(st.win, hand)
   const easy = reachAt(st.win.from, hand).easy
 
   return (
-    <Notebook>
+    <Notebook className={composing ? s.wide : undefined}>
       <NotebookHeader section="Fit" />
       <main>
         <Section>
           <UnitLabel>Section VIII · a tool for the whole notebook</UnitLabel>
           <PageTitle>Chord Fitter</PageTitle>
+          {!composing && (
           <Lead>
-            Type any chord and put your hand somewhere on the neck. The fitter finds the best way to play the chord right there — the notes, the strings, the fingers — or the nearest place it fits, or tells you it cannot be done.
+            Type any chord and put your hand somewhere on the neck: the fitter finds the best way to play it right there, the nearest place it fits, or says it cannot be done. Or the other way round: put notes on the neck, and it tells you what chord they are. Or compose: write a bass part with its chords, and watch where it lies on the neck, step by step.
           </Lead>
+          )}
+          <div className={s.modeRow}>
+          <Segmented
+            className={s.modeSwitch}
+            label="What to do"
+            value={st.mode}
+            options={[
+              { value: 'fit', label: 'Fit a chord to the hand' },
+              { value: 'name', label: 'Name the notes on the neck' },
+              { value: 'compose', label: 'Compose a bass part' },
+            ]}
+            onChange={(m) => set({ mode: m })}
+          />
+          {/* the composer puts its saved / not saved state here, away from the busy tools */}
+          {composing && <div id="compose-save-slot" className={s.saveSlot} />}
+          </div>
         </Section>
 
+        {composing && <Composer />}
+
+        {naming && (
+          <section className={s.sheet}>
+            <div className={s.inputRow}>
+              <span className={s.inputLabel}>Notes</span>
+              <span className={s.placedLine}>
+                {placedNotes.length
+                  ? [...placedNotes].sort((a, b) => a.midi - b.midi).map((n) => (
+                      <span key={n.str} className={s.placedNote}>
+                        {pitchName(n.midi)}
+                        <i>
+                          {INST.names[n.str]} {n.fret || 'open'}
+                        </i>
+                      </span>
+                    ))
+                  : <span className={s.placedEmpty}>click the neck to put notes on it</span>}
+              </span>
+              <div className={s.playBtns}>
+                <Button variant="ink" onClick={() => play(false)} disabled={!placedNotes.length} title="Play the notes together">
+                  ▶ Strum
+                </Button>
+                <Button onClick={() => play(true)} disabled={!placedNotes.length} title="Play the notes one after the other, low to high">
+                  ♪ Arpeggio
+                </Button>
+                <Button variant="pencil" onClick={() => set({ placed: '' })} disabled={!placedNotes.length}>
+                  Clear
+                </Button>
+              </div>
+            </div>
+            <div className={s.checks}>
+              <Segmented label="Dots show" value={st.labels} options={[{ value: 'deg', label: 'Degrees' }, { value: 'note', label: 'Notes' }]} onChange={(v) => set({ labels: v })} />
+            </div>
+          </section>
+        )}
+
         {/* ── the chord ── */}
+        {!naming && !composing && (
         <section className={s.sheet}>
           <div className={s.inputRow}>
             <label className={s.inputLabel} htmlFor="fit-chord">
@@ -224,9 +320,17 @@ export function FitPage() {
             </div>
           </div>
         </section>
+        )}
 
         {/* ── the neck ── */}
+        {!composing && (
         <section className={s.neckSheet}>
+          {naming ? (
+            <div className={s.neckBar}>
+              <span className={s.neckTitle}>The neck</span>
+              <span className={s.reach}>{placedNotes.length ? `${placedNotes.length} note${placedNotes.length > 1 ? 's' : ''} · click a note to take it off` : 'click a fret to put a note there'}</span>
+            </div>
+          ) : (
           <div className={s.neckBar}>
             <div>
               <span className={s.neckTitle}>Your hand</span>
@@ -244,14 +348,26 @@ export function FitPage() {
               </Button>
             </div>
           </div>
+          )}
           <div className={s.neckWrap}>
-            <HandNeck win={st.win} onWin={setWin} dots={dots} ghosts={ghosts} target={target} lefty={lefty} lowTop={lowTop} off={opts.off} onToggleString={toggleString} hand={hand} />
+            <HandNeck win={st.win} onWin={setWin} dots={naming ? nameDots : dots} ghosts={naming ? [] : ghosts} target={target} lefty={lefty} lowTop={lowTop} off={naming ? [] : opts.off} onToggleString={toggleString} place={naming ? place : undefined} hand={hand} />
           </div>
+          {naming ? (
+            <p className={s.neckHelp}>One note per string: a click on another fret moves it, a click on the note takes it off. Left of the nut is the open string.</p>
+          ) : (
           <p className={s.neckHelp}>Drag the window along the neck, or click anywhere to move the hand there. Pull its edges to make it wider or narrower. With the keyboard: ← → move it, shift + ← → change its width.</p>
+          )}
         </section>
+        )}
+
+        {naming && (
+          <section className={s.answer}>
+            <NameAnswer notes={placedNotes} names={names} pick={namePick} onPick={setNamePick} onFit={fitThis} fingering={placedFing} />
+          </section>
+        )}
 
         {/* ── the answer ── */}
-        {result && chord && (
+        {!naming && !composing && result && chord && (
           <section className={s.answer}>
             <Status result={result} cur={cur} chord={chord} onMove={moveTo} onShow={(f) => setPick(list.indexOf(f))} onPatch={(p) => {
               const { hand: h, ...rest } = p

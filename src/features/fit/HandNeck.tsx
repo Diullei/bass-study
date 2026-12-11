@@ -11,7 +11,20 @@ export interface NeckDot {
   pen?: string
   root?: boolean
   finger?: number
+  /** What the note is in the chord (R, 3, ♭7, 9…): a small tag over the dot. */
+  degree?: string
   title?: string
+  /** A finger that was already here the step before: it stays down. */
+  held?: boolean
+}
+
+/** A finger going from one place to another between two steps. */
+export interface NeckArrow {
+  from: { str: number; fret: number }
+  to: { str: number; fret: number }
+  finger: number
+  /** Along its own string (a guide finger): a solid arrow; else dashed. */
+  slide: boolean
 }
 
 interface Props {
@@ -30,6 +43,14 @@ interface Props {
   off: number[]
   /** Click on a string's name: silence it, or let it sound again. */
   onToggleString: (str: number) => void
+  /** The other way round: no window; a click puts a note on the neck (or takes it off). Fret 0 is the open string, left of the nut. */
+  place?: (str: number, fret: number) => void
+  /** The window only shows where the hand is: it cannot be dragged, and a click on the neck does nothing. */
+  lockWin?: boolean
+  /** Where the notes were a moment ago: drawn dashed, so the move is seen. */
+  trail?: NeckDot[]
+  /** The fingers' ways from the step before. */
+  arrows?: NeckArrow[]
   hand: HandSize
 }
 
@@ -59,10 +80,11 @@ const fretAt = (x: number) => {
 type Drag = { mode: 'move' | 'left' | 'right'; grab: number; w: Win }
 
 /** The whole neck of the current bass, and the hand on it: a window to drag along the neck, and to widen or narrow at its edges. */
-export function HandNeck({ win, onWin, dots, ghosts, target, lefty, lowTop, off, onToggleString, hand }: Props) {
+export function HandNeck({ win, onWin, dots, ghosts, target, lefty, lowTop, off, onToggleString, place, lockWin, trail = [], arrows = [], hand }: Props) {
   const svg = useRef<SVGSVGElement>(null)
   const drag = useRef<Drag | null>(null)
   const [dragging, setDragging] = useState(false)
+  const [hover, setHover] = useState<{ str: number; fret: number } | null>(null)
   const S = INST.open.length
   const H = TOP + (S - 1) * GAP + 50
   const yOf = (str: number) => TOP + (lowTop ? str : S - 1 - str) * GAP
@@ -81,13 +103,31 @@ export function HandNeck({ win, onWin, dots, ghosts, target, lefty, lowTop, off,
   }
 
   const start = (mode: Drag['mode']) => (e: PointerEvent) => {
+    if (lockWin) return
     e.stopPropagation()
     e.preventDefault()
     svg.current!.setPointerCapture(e.pointerId)
     drag.current = { mode, grab: fretAt(svgX(e)) - win.from, w: win }
     setDragging(true)
   }
+  /** The string and the fret under the pointer (the open string left of the nut), or null off the neck. */
+  const spotAt = (e: PointerEvent) => {
+    const r = svg.current!.getBoundingClientRect()
+    const y = ((e.clientY - r.top) / r.height) * H
+    const x = svgX(e)
+    let str = -1
+    let best = GAP / 2
+    for (let k = 0; k < S; k++) if (Math.abs(yOf(k) - y) <= best) (best = Math.abs(yOf(k) - y)), (str = k)
+    if (str < 0 || x < OPEN_X - 14 || x > END_X) return null
+    return { str, fret: x < NUT_X - 2 ? 0 : fretAt(x) }
+  }
   const onDown = (e: PointerEvent) => {
+    if (lockWin) return
+    if (place) {
+      const at = e.button === 0 ? spotAt(e) : null
+      if (at && !off.includes(at.str)) place(at.str, at.fret)
+      return
+    }
     // a press on the neck outside the window brings the hand there (centred), and keeps dragging it
     if (e.button !== 0) return
     const f = fretAt(svgX(e))
@@ -98,6 +138,11 @@ export function HandNeck({ win, onWin, dots, ghosts, target, lefty, lowTop, off,
     setDragging(true)
   }
   const onMove = (e: PointerEvent) => {
+    if (place) {
+      const at = spotAt(e)
+      if (at?.str !== hover?.str || at?.fret !== hover?.fret) setHover(at && !off.includes(at.str) ? at : null)
+      return
+    }
     const d = drag.current
     if (!d) return
     const f = fretAt(svgX(e))
@@ -143,7 +188,7 @@ export function HandNeck({ win, onWin, dots, ghosts, target, lefty, lowTop, off,
   return (
     <svg
       ref={svg}
-      className={`score ${s.neck} ${dragging ? s.dragging : ''}`}
+      className={`score ${s.neck} ${dragging ? s.dragging : ''} ${lockWin ? s.neckLocked : ''}`}
       viewBox={`0 0 ${W} ${H}`}
       role="group"
       aria-label="The neck and the hand window"
@@ -151,6 +196,7 @@ export function HandNeck({ win, onWin, dots, ghosts, target, lefty, lowTop, off,
       onPointerMove={onMove}
       onPointerUp={onUp}
       onPointerCancel={onUp}
+      onPointerLeave={() => setHover(null)}
     >
       {/* the wood */}
       <rect className={s.board} x={Math.min(X(NUT_X), X(END_X))} y={TOP - 14} width={END_X - NUT_X} height={(S - 1) * GAP + 28} rx={4} />
@@ -163,6 +209,7 @@ export function HandNeck({ win, onWin, dots, ghosts, target, lefty, lowTop, off,
           <circle className={s.inlay} cx={X(mid(f))} cy={TOP + ((S - 1) * GAP) / 2 + GAP} r={5} />
         </g>
       ))}
+      {place && <text className={s.openTag} x={X(OPEN_X)} y={TOP - 22} textAnchor="middle">open</text>}
       <line className={s.nut} x1={X(NUT_X)} x2={X(NUT_X)} y1={TOP - 14} y2={bottom + 14} />
       {Array.from({ length: N }, (_, i) => i + 1).map((f) => (
         <line key={f} className={s.wire} x1={X(wire(f))} x2={X(wire(f))} y1={TOP - 14} y2={bottom + 14} />
@@ -197,13 +244,13 @@ export function HandNeck({ win, onWin, dots, ghosts, target, lefty, lowTop, off,
         </g>
       ))}
       {Array.from({ length: N }, (_, i) => i + 1).map((f) => (
-        <text key={f} className={`${s.fnum} ${f >= win.from && f <= win.to ? s.fnumOn : ''}`} x={X(mid(f))} y={H - 8} textAnchor="middle">
+        <text key={f} className={`${s.fnum} ${!place && f >= win.from && f <= win.to ? s.fnumOn : ''}`} x={X(mid(f))} y={H - 8} textAnchor="middle">
           {f}
         </text>
       ))}
 
       {/* where the shape is, when the hand must move to it */}
-      {target && (
+      {target && !place && (
         <g className={s.target} pointerEvents="none">
           <rect x={Math.min(X(wire(Math.max(1, target.from) - 1)), X(wire(target.to))) + 2} y={wy0 + 4} width={wire(target.to) - wire(Math.max(1, target.from) - 1) - 4} height={wy1 - wy0 - 8} rx={9} />
           {(() => {
@@ -222,9 +269,10 @@ export function HandNeck({ win, onWin, dots, ghosts, target, lefty, lowTop, off,
       )}
 
       {/* the hand window */}
+      {!place && (
       <g
-        className={`${s.win} ${s['win_' + fit]}`}
-        tabIndex={0}
+        className={`${s.win} ${s['win_' + fit]} ${lockWin ? s.winLocked : ''}`}
+        tabIndex={lockWin ? -1 : 0}
         role="slider"
         aria-label="Hand window: arrows move it, shift and arrows change its width"
         aria-valuemin={1}
@@ -240,7 +288,7 @@ export function HandNeck({ win, onWin, dots, ghosts, target, lefty, lowTop, off,
             {label}
           </text>
         </g>
-        {(['left', 'right'] as const).map((side) => {
+        {!lockWin && (['left', 'right'] as const).map((side) => {
           // the handle at the nut side is "left" in the model whatever the drawing's direction
           const hx = side === 'left' ? X(x0 - 7) : X(x1 + 7)
           return (
@@ -252,6 +300,12 @@ export function HandNeck({ win, onWin, dots, ghosts, target, lefty, lowTop, off,
           )
         })}
       </g>
+      )}
+
+      {/* where a click would put a note */}
+      {place && hover && !dots.some((d) => d.str === hover.str && d.fret === hover.fret) && (
+        <circle className={s.hoverDot} cx={X(mid(hover.fret))} cy={yOf(hover.str)} r={11.5} pointerEvents="none" />
+      )}
 
       {/* every chord tone, soft */}
       <g pointerEvents="none">
@@ -268,18 +322,53 @@ export function HandNeck({ win, onWin, dots, ghosts, target, lefty, lowTop, off,
         })}
       </g>
 
+      {/* where the notes were */}
+      <g pointerEvents="none">
+        {trail.map((d, i) => (
+          <circle key={i} className={s.trail} cx={X(mid(d.fret))} cy={yOf(d.str)} r={10} />
+        ))}
+      </g>
+
+      {/* each finger's way here */}
+      <g pointerEvents="none">
+        <defs>
+          <marker id="neck-arrow" viewBox="0 0 8 8" refX="6.5" refY="4" markerWidth="5" markerHeight="5" orient="auto">
+            <path d="M0 0 L8 4 L0 8 z" className={s.arrowTip} />
+          </marker>
+        </defs>
+        {arrows.map((a, i) => {
+          const x1 = X(mid(a.from.fret))
+          const y1 = yOf(a.from.str)
+          const x2 = X(mid(a.to.fret))
+          const y2 = yOf(a.to.str)
+          const d = Math.hypot(x2 - x1, y2 - y1)
+          if (d < 18) return null
+          const ux = (x2 - x1) / d
+          const uy = (y2 - y1) / d
+          return <line key={i} className={`${s.arrow} ${a.slide ? s.arrowSlide : ''}`} x1={x1 + ux * Math.min(11, d * 0.3)} y1={y1 + uy * Math.min(11, d * 0.3)} x2={x2 - ux * Math.min(15, d * 0.42)} y2={y2 - uy * Math.min(15, d * 0.42)} markerEnd="url(#neck-arrow)" />
+        })}
+      </g>
+
       {/* the shape */}
       <g pointerEvents="none">
         {dots.map((d, i) => {
           const x = X(mid(d.fret))
           const y = yOf(d.str)
           return (
-            <g key={i} className={`${s.dot} ${d.pen ?? ''} ${d.root ? s.dotRoot : ''}`} style={{ animationDelay: `${i * 40}ms` }}>
+            <g key={i} className={`${s.dot} ${d.pen ?? ''} ${d.root ? s.dotRoot : ''} ${d.held ? s.dotHeld : ''}`} style={{ animationDelay: `${i * 40}ms` }}>
               {d.title && <title>{d.title}</title>}
               <circle cx={x} cy={y} r={11.5} />
               <text x={x} y={y + 4} textAnchor="middle">
                 {d.label}
               </text>
+              {d.degree ? (
+                <g className={s.degree}>
+                  <rect x={x + (lefty ? 13 : -13) - (d.degree.length > 1 ? 9.5 : 7)} y={y - 17} width={d.degree.length > 1 ? 19 : 14} height={12} rx={6} />
+                  <text x={x + (lefty ? 13 : -13)} y={y - 7.6} textAnchor="middle">
+                    {d.degree}
+                  </text>
+                </g>
+              ) : null}
               {d.finger ? (
                 <g className={s.finger}>
                   <circle cx={x + (lefty ? -12 : 12)} cy={y + 10} r={6.5} />

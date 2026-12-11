@@ -187,7 +187,7 @@ const kindOk = (k: ReturnType<typeof voicingKind>, want: VoicingKind) =>
   want === 'any' || (want === 'closed' && k.closed) || (want === 'open' && !k.closed) || (want === 'drop2' && k.drop2) || (want === 'drop3' && k.drop3)
 
 /** How far neighbours sit below their clear floors (Law 2). A root at the bottom under a 6th or more passes. */
-function mudOf(notes: Placed[]): number {
+export function mudOf(notes: Placed[]): number {
   let mud = 0
   for (let k = 1; k < notes.length; k++) {
     const a = notes[k - 1].midi

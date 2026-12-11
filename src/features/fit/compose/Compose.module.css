@@ -1,0 +1,1911 @@
+/* The composer: a wide sheet to write on, and the neck docked under it, following the piece. */
+
+.composer {
+  outline: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+  margin-top: var(--sp-4);
+}
+.sheet {
+  padding: var(--sp-3) var(--sp-4) var(--sp-4);
+  background: var(--paper-sheet);
+  border: 1.5px solid var(--paper-edge);
+  border-radius: 6px;
+  box-shadow: var(--shadow-sheet);
+}
+.composer:focus-within .sheet {
+  border-color: color-mix(in srgb, var(--blue-pen), var(--paper-edge) 60%);
+}
+
+/* ── the piece's own settings ── */
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+.title {
+  flex: 1 1 300px;
+  min-width: 180px;
+  padding: 0 4px 2px;
+  font: 700 var(--fs-xl) var(--font-hand);
+  color: var(--ink);
+  background: transparent;
+  border: none;
+  border-bottom: 2px solid transparent;
+  outline: none;
+}
+.title:hover,
+.title:focus {
+  border-bottom-color: var(--ink-soft);
+}
+.field {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font: 400 var(--fs-sm) var(--font-hand);
+  color: var(--pencil);
+}
+.field select,
+.field input {
+  font: 700 var(--fs-md) var(--font-hand);
+  color: var(--ink);
+  background: transparent;
+  border: none;
+  border-bottom: 1.5px solid var(--ink-soft);
+  padding: 0 2px;
+  outline: none;
+}
+.field input {
+  width: 62px;
+}
+.field b {
+  min-width: 22px;
+  text-align: center;
+  font: 700 var(--fs-md) var(--font-hand);
+  color: var(--ink);
+}
+.spacer {
+  flex: 1;
+}
+
+/* ── the pencil case ── */
+.palette {
+  margin-top: var(--sp-3);
+  padding: 8px 0;
+  border-top: 1.5px dashed var(--rule);
+  border-bottom: 1.5px dashed var(--rule);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 18px;
+}
+.group {
+  display: flex;
+  gap: 4px;
+}
+.tool {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 40px;
+  height: 40px;
+  padding: 0 8px;
+  color: var(--ink-soft);
+  background: var(--paper);
+  border: 1.5px dashed var(--pencil-light);
+  border-radius: var(--wobble-1);
+  cursor: pointer;
+  transition: background 0.12s, transform 0.12s;
+}
+.tool:hover:not(:disabled) {
+  background: var(--highlighter);
+  transform: translateY(-1px);
+}
+.tool:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.toolOn {
+  color: var(--ink);
+  background: var(--paper-sheet);
+  border: 2px solid var(--ink);
+  border-radius: var(--wobble-3);
+  box-shadow: 0 3px 0 -1px var(--highlighter-strong);
+}
+.tool kbd {
+  position: absolute;
+  right: 3px;
+  bottom: 1px;
+  font: 400 9px var(--font-mono);
+  color: var(--pencil-light);
+}
+.toolTxt {
+  font: 700 var(--fs-md) var(--font-hand);
+}
+.durIcon {
+  width: 18px;
+  height: 24px;
+}
+.hint {
+  flex: 1 1 380px;
+  font: 400 var(--fs-xs) var(--font-hand);
+  color: var(--pencil);
+}
+.hint kbd {
+  padding: 0 4px;
+  font: 400 10px var(--font-mono);
+  color: var(--ink-soft);
+  border: 1px solid var(--pencil-light);
+  border-radius: 3px;
+  background: var(--paper);
+}
+
+/* ── the staff ── */
+.scoreWrap {
+  position: relative;
+  margin-top: var(--sp-2);
+  cursor: default;
+  user-select: none;
+  touch-action: none;
+}
+.score {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.lane {
+  fill: color-mix(in srgb, var(--rule-faint), transparent 55%);
+}
+.line {
+  stroke: var(--staff);
+  stroke-width: 1;
+}
+.barline {
+  stroke: var(--ink-soft);
+  stroke-width: 1.3;
+}
+.barEnd {
+  stroke: var(--ink-soft);
+  stroke-width: 1.3;
+}
+.clef {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+}
+.fill {
+  fill: currentColor;
+}
+.score .tsig {
+  font: 700 25px var(--font-hand);
+  fill: var(--ink);
+}
+.score .acc {
+  font: 700 16px var(--font-hand);
+  fill: currentColor;
+}
+.score .barNum {
+  font: 400 10px var(--font-hand);
+  fill: var(--pencil-light);
+}
+.beatTick {
+  stroke: var(--pencil-light);
+  stroke-width: 1;
+}
+.ledger {
+  stroke: var(--staff);
+  stroke-width: 1.2;
+}
+.note {
+  color: var(--ink);
+}
+.headFull {
+  fill: currentColor;
+  stroke: currentColor;
+  stroke-width: 1.4;
+}
+.headOpen {
+  fill: var(--paper-sheet);
+  stroke: currentColor;
+  stroke-width: 1.6;
+}
+.stem {
+  stroke: var(--ink);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+.flag {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+.beam {
+  stroke: var(--ink);
+  stroke-width: 4;
+}
+.score .trip {
+  font: 700 11px var(--font-hand);
+  fill: var(--ink-soft);
+}
+.noteSel {
+  color: var(--blue-pen);
+}
+.noteNow {
+  color: var(--red-pen);
+}
+.halo {
+  fill: color-mix(in srgb, var(--highlighter), transparent 35%);
+  stroke: var(--blue-pen);
+  stroke-width: 1.2;
+  stroke-dasharray: 3 3;
+}
+/* silences are written for you, in pencil */
+.rest {
+  fill: var(--pencil-light);
+}
+.restStroke {
+  fill: none;
+  stroke: var(--pencil-light);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.ghost {
+  color: var(--blue-pen);
+  opacity: 0.75;
+}
+.ghost ellipse {
+  fill: color-mix(in srgb, var(--blue-pen), transparent 70%);
+  stroke: currentColor;
+  stroke-width: 1.3;
+  stroke-dasharray: 3 2;
+}
+.score .ghost text {
+  font: 700 11px var(--font-hand);
+  fill: var(--blue-pen);
+}
+.cursor {
+  fill: var(--blue-pen);
+  opacity: 0.09;
+  transition: x 0.12s ease, y 0.12s ease;
+}
+.cursorPlay {
+  opacity: 0.2;
+}
+
+/* chord symbols */
+.score .csym {
+  font: 700 19px var(--font-hand);
+  fill: var(--ink);
+}
+.score .csymNow {
+  fill: var(--blue-pen);
+}
+.score .csymBad {
+  fill: var(--red-pen);
+  text-decoration: underline wavy;
+}
+.score .csymGhost {
+  font: 400 13px var(--font-hand);
+  fill: var(--blue-pen);
+  opacity: 0.8;
+}
+.chordInput {
+  position: absolute;
+  height: 28px;
+  padding: 0 6px;
+  font: 700 19px var(--font-hand);
+  color: var(--ink);
+  background: var(--sticky);
+  border: 1.5px solid var(--ink);
+  border-radius: 6px;
+  outline: none;
+  box-shadow: var(--shadow-note);
+  z-index: 2;
+}
+.chordInputBad {
+  border-color: var(--red-pen);
+  color: var(--red-pen);
+}
+
+/* the tab the arranger chose */
+.tabLine {
+  stroke: var(--rule);
+  stroke-width: 1;
+}
+.score .tabName {
+  font: 700 9px var(--font-hand);
+  fill: var(--pencil-light);
+}
+.score .tabNum {
+  font: 700 12px var(--font-hand);
+  fill: currentColor;
+  paint-order: stroke;
+  stroke: var(--paper-sheet);
+  stroke-width: 4px;
+}
+.score .tabFill {
+  font: 400 11px var(--font-hand);
+  fill: var(--pencil);
+  paint-order: stroke;
+  stroke: var(--paper-sheet);
+  stroke-width: 4px;
+}
+.score .tabLost {
+  font: 700 12px var(--font-hand);
+  fill: var(--red-pen);
+}
+
+/* ── the neck: it floats at the bottom of the window, and folds away ── */
+.dock {
+  position: fixed;
+  left: 50%;
+  bottom: 8px;
+  transform: translateX(-50%);
+  width: min(1320px, calc(100vw - 190px));
+  z-index: 20;
+  padding: 8px var(--sp-4) 4px;
+  background: color-mix(in srgb, var(--paper-sheet), transparent 2%);
+  border: 1.5px solid var(--ink-soft);
+  border-radius: 12px;
+  box-shadow: 0 -8px 30px -10px rgba(60, 45, 20, 0.45), var(--shadow-sheet);
+  backdrop-filter: blur(4px);
+}
+.dockShut {
+  padding-bottom: 8px;
+}
+@media (max-width: 900px) {
+  .dock {
+    width: calc(100vw - 16px);
+  }
+}
+.ahead {
+  font: 400 var(--fs-xs) var(--font-hand);
+  color: var(--purple-pen);
+}
+
+/* ── the tools: stuck under the notebook's header while the piece scrolls ── */
+.tools {
+  position: sticky;
+  top: 56px;
+  /* above the neck panel: the menus that open from the tools lie over it */
+  z-index: 25;
+  padding: 8px var(--sp-4) 6px;
+  background: color-mix(in srgb, var(--paper-sheet), transparent 2%);
+  border: 1.5px solid var(--paper-edge);
+  border-radius: 8px;
+  box-shadow: 0 8px 18px -14px rgba(60, 45, 20, 0.5);
+  backdrop-filter: blur(4px);
+}
+.tools .palette {
+  margin-top: 6px;
+  padding: 6px 0 0;
+  border-bottom: none;
+}
+
+/* ── the shelf: your pieces and the examples ── */
+.shelfWrap {
+  position: relative;
+}
+.shelf {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  z-index: 12;
+  width: min(400px, 86vw);
+  max-height: 62vh;
+  overflow-y: auto;
+  padding: var(--sp-3);
+  background: var(--paper-sheet);
+  border: 1.5px solid var(--ink-soft);
+  border-radius: 10px;
+  box-shadow: var(--shadow-note), 0 18px 40px -18px rgba(60, 45, 20, 0.6);
+}
+.shelfHead {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 6px 0 4px;
+  font: 400 var(--fs-xs) var(--font-hand);
+  color: var(--pencil);
+}
+.shelfHead b {
+  font: 700 var(--fs-md) var(--font-hand);
+  color: var(--ink);
+}
+.shelfList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.shelfList li {
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
+  border: 1.2px solid var(--paper-edge);
+  border-radius: 8px;
+  background: var(--paper);
+}
+.shelfNow {
+  border-color: var(--ink) !important;
+  background: color-mix(in srgb, var(--highlighter), var(--paper-sheet) 55%) !important;
+}
+.shelfOpen {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 5px 10px;
+  text-align: left;
+  background: none;
+  border: none;
+  cursor: pointer;
+  border-radius: 8px;
+}
+.shelfOpen:hover {
+  background: var(--highlighter);
+}
+.shelfOpen b {
+  font: 700 var(--fs-sm) var(--font-hand);
+  color: var(--ink);
+}
+.shelfOpen i {
+  font: 400 var(--fs-xs) var(--font-hand);
+  font-style: normal;
+  color: var(--pencil);
+}
+.shelfDel {
+  padding: 0 10px;
+  font: 700 var(--fs-sm) var(--font-hand);
+  color: var(--pencil-light);
+  background: none;
+  border: none;
+  cursor: pointer;
+  border-radius: 8px;
+}
+.shelfDel:hover {
+  color: var(--red-pen);
+  background: var(--red-pen-soft);
+}
+.shelfBtns {
+  display: flex;
+  gap: 6px;
+  margin: 8px 0 4px;
+}
+.transport {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 18px;
+}
+.keys {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.now {
+  flex: 1 1 320px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 12px;
+  min-width: 0;
+}
+.nowPos {
+  font: 400 var(--fs-xs) var(--font-hand);
+  color: var(--pencil);
+}
+.nowChord {
+  font: 700 var(--fs-xl) / 1 var(--font-hand);
+  color: var(--ink);
+}
+.nowWords {
+  font: 400 var(--fs-sm) var(--font-hand);
+  color: var(--ink-soft);
+}
+.moveNo {
+  color: var(--green-pen);
+}
+.moveYes {
+  color: var(--purple-pen);
+}
+.warn {
+  margin: 0;
+  font: 400 var(--fs-sm) var(--font-hand);
+  color: var(--red-pen);
+}
+.dockOpts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 14px;
+  font-size: var(--fs-sm);
+}
+.neckWrap {
+  overflow-x: auto;
+  max-width: 1120px;
+  margin: 0 auto;
+}
+
+/* the hint under the transport: what to press, what each finger does */
+.hints {
+  margin-top: 4px;
+  padding: 4px 10px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 22px;
+  font: 400 var(--fs-sm) var(--font-hand);
+  color: var(--ink);
+  background: color-mix(in srgb, var(--sticky), transparent 45%);
+  border-radius: 8px;
+}
+.hints i {
+  font-style: normal;
+  font-size: var(--fs-xs);
+  color: var(--pencil);
+  margin-right: 4px;
+}
+.hintTip {
+  color: var(--blue-pen);
+}
+.optLabel {
+  font: 400 var(--fs-xs) var(--font-hand);
+  color: var(--pencil);
+}
+
+.group {
+  align-items: center;
+}
+.groupLabel {
+  margin-right: 2px;
+  font: 400 var(--fs-xs) var(--font-hand);
+  color: var(--pencil);
+  white-space: nowrap;
+}
+.toolDanger:hover:not(:disabled) {
+  background: var(--red-pen-soft);
+  color: var(--red-pen);
+  border-color: var(--red-pen);
+}
+
+/* chord ideas */
+.ideas {
+  width: min(560px, 90vw);
+}
+.ideas em {
+  margin-left: 6px;
+  font: 400 var(--fs-xs) var(--font-hand);
+  font-style: normal;
+  color: var(--blue-pen);
+}
+
+/* more bars, at the end of the piece */
+.addBars {
+  margin-top: var(--sp-3);
+  padding: 10px 12px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  border: 1.5px dashed var(--pencil-light);
+  border-radius: 10px;
+  font: 400 var(--fs-sm) var(--font-hand);
+  color: var(--pencil);
+}
+.addBar {
+  padding: 4px 14px;
+  font: 700 var(--fs-md) var(--font-hand);
+  color: var(--ink);
+  background: var(--paper);
+  border: 2px solid var(--ink-soft);
+  border-radius: var(--wobble-1);
+  cursor: pointer;
+  transition: background 0.12s, transform 0.12s;
+}
+.addBar:hover:not(:disabled) {
+  background: var(--highlighter);
+  transform: translateY(-1px);
+}
+.addBar:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.addHint {
+  margin-left: auto;
+  font-size: var(--fs-xs);
+  color: var(--pencil-light);
+}
+
+/* a bar's own ＋ and ✕, when the pointer is over it */
+.barTools g {
+  cursor: pointer;
+}
+.barTools rect {
+  fill: var(--paper-sheet);
+  stroke: var(--pencil-light);
+  stroke-width: 1.2;
+}
+.score .barTools text {
+  font: 700 11px var(--font-hand);
+  fill: var(--ink-soft);
+}
+.barTools g:hover rect {
+  fill: var(--highlighter);
+  stroke: var(--ink);
+}
+.barDel:hover rect {
+  fill: var(--red-pen-soft) !important;
+  stroke: var(--red-pen) !important;
+}
+
+/* the neck's settings: folded away until asked for */
+.setup {
+  margin-top: 6px;
+  padding: 6px 10px;
+  border: 1.2px dashed var(--pencil-light);
+  border-radius: 8px;
+  background: var(--paper);
+}
+
+/* the shelf, compact: one line a piece, the list scrolls */
+.shelfRows {
+  max-height: 232px;
+  overflow-y: auto;
+  gap: 2px;
+}
+.shelfRows li {
+  border: none;
+  border-bottom: 1px solid var(--rule-faint);
+  border-radius: 4px;
+  background: none;
+}
+.shelfRow {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 2px 6px;
+  text-align: left;
+  background: none;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.shelfRow:hover {
+  background: var(--highlighter);
+}
+.shelfRow b {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 700 var(--fs-sm) var(--font-hand);
+  color: var(--ink);
+}
+.shelfRow i {
+  flex: none;
+  font: 400 var(--fs-xs) var(--font-hand);
+  font-style: normal;
+  color: var(--pencil);
+}
+.shelfFind {
+  width: 100%;
+  margin-bottom: 4px;
+  padding: 2px 6px;
+  font: 400 var(--fs-sm) var(--font-hand);
+  color: var(--ink);
+  background: var(--paper);
+  border: 1.2px solid var(--pencil-light);
+  border-radius: 6px;
+  outline: none;
+}
+.shelfBtns {
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.importMsg {
+  margin: 0 0 6px;
+  padding: 4px 8px;
+  font: 400 var(--fs-xs) var(--font-hand);
+  color: var(--ink);
+  background: var(--sticky);
+  border-radius: 6px;
+}
+
+/* a piece typed as text */
+.textBox {
+  margin-bottom: 8px;
+  padding: 8px;
+  border: 1.2px dashed var(--pencil-light);
+  border-radius: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: flex-start;
+}
+.textBox p {
+  margin: 0;
+  font: 400 var(--fs-xs) var(--font-hand);
+  color: var(--pencil);
+}
+.textBox code {
+  font: 500 11px var(--font-mono);
+  color: var(--ink);
+  background: var(--rule-faint);
+  padding: 0 3px;
+  border-radius: 3px;
+}
+.textBox textarea {
+  width: 100%;
+  font: 500 13px/1.5 var(--font-mono);
+  color: var(--ink);
+  background: var(--paper);
+  border: 1.2px solid var(--ink-soft);
+  border-radius: 6px;
+  padding: 6px;
+  outline: none;
+  resize: vertical;
+}
+.textErr {
+  color: var(--red-pen) !important;
+}
+
+/* ── the piece and the harmony desk, side by side ── */
+.work {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp-4);
+  align-items: start;
+}
+.workOpen {
+  grid-template-columns: minmax(0, 1fr) 360px;
+}
+@media (max-width: 1100px) {
+  .workOpen {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.panelSlot {
+  position: sticky;
+  overflow-y: auto;
+  border-radius: 8px;
+}
+.panel {
+  padding: 10px 12px 12px;
+  background: var(--paper-sheet);
+  border: 1.5px solid var(--ink-soft);
+  border-radius: 8px;
+  box-shadow: var(--shadow-sheet);
+}
+.panelHead {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.panelHead b {
+  font: 700 var(--fs-lg) var(--font-hand);
+  color: var(--ink);
+}
+.panelHead span {
+  flex: 1;
+  font: 400 var(--fs-xs) var(--font-hand);
+  color: var(--pencil);
+}
+.panelClose {
+  background: none;
+  border: none;
+  font: 700 var(--fs-sm) var(--font-hand);
+  color: var(--pencil);
+  cursor: pointer;
+}
+.panelClose:hover {
+  color: var(--red-pen);
+}
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  margin: 6px 0 8px;
+  border-bottom: 1.5px solid var(--ink-soft);
+}
+.tab {
+  padding: 3px 8px 2px;
+  font: 400 var(--fs-xs) var(--font-hand);
+  color: var(--pencil);
+  background: var(--paper);
+  border: 1.2px solid var(--paper-edge);
+  border-bottom: none;
+  border-radius: 7px 7px 0 0;
+  cursor: pointer;
+}
+.tab:hover {
+  background: var(--highlighter);
+  color: var(--ink);
+}
+.tabOn {
+  font-weight: 700;
+  color: var(--ink);
+  background: var(--paper-sheet);
+  border-color: var(--ink-soft);
+  margin-bottom: -1.5px;
+  padding-bottom: 3.5px;
+}
+.panelBody {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.panelLead,
+.panelNote {
+  margin: 0;
+  font: 400 var(--fs-xs) var(--font-hand);
+  color: var(--pencil);
+}
+.panelLead b {
+  font-size: var(--fs-md);
+  color: var(--ink);
+}
+.panelMsg {
+  margin: 0 0 6px;
+  padding: 3px 8px;
+  font: 400 var(--fs-xs) var(--font-hand);
+  color: var(--ink);
+  background: var(--sticky-green);
+  border-radius: 6px;
+}
+.panelH {
+  margin: 4px 0 0;
+  font: 700 var(--fs-sm) var(--font-hand);
+  color: var(--ink-soft);
+}
+.fact {
+  margin: 0;
+  padding: 5px 8px;
+  font: 400 var(--fs-xs) var(--font-hand);
+  color: var(--ink);
+  background: color-mix(in srgb, var(--sticky), transparent 50%);
+  border-radius: 6px;
+}
+.fact > i {
+  font-style: normal;
+  color: var(--pencil);
+  margin-right: 4px;
+}
+.fact ul {
+  margin: 2px 0 0;
+  padding-left: 16px;
+}
+.ideaList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.ideaList button {
+  width: 100%;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: 8px;
+  align-items: baseline;
+  padding: 4px 8px;
+  text-align: left;
+  background: var(--paper);
+  border: 1.2px solid var(--paper-edge);
+  border-radius: 7px;
+  cursor: pointer;
+  transition: background 0.12s, border-color 0.12s;
+}
+.ideaList button:hover {
+  background: var(--highlighter);
+  border-color: var(--ink-soft);
+}
+.ideaNow button {
+  border-color: var(--ink);
+  background: color-mix(in srgb, var(--highlighter), var(--paper-sheet) 55%);
+}
+.ideaList b {
+  font: 700 var(--fs-md) var(--font-hand);
+  color: var(--ink);
+}
+.ideaList em {
+  font: 400 var(--fs-xs) var(--font-hand);
+  font-style: normal;
+  color: var(--blue-pen);
+}
+.ideaList i,
+.progBars {
+  grid-column: 1 / -1;
+  font: 400 var(--fs-xs) var(--font-hand);
+  font-style: normal;
+  color: var(--pencil);
+}
+.progBars {
+  font-weight: 700;
+  color: var(--ink-soft);
+}
+.range {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  font: 400 var(--fs-xs) var(--font-hand);
+  color: var(--pencil);
+}
+.range input {
+  width: 44px;
+  font: 700 var(--fs-sm) var(--font-hand);
+  color: var(--ink);
+  background: transparent;
+  border: none;
+  border-bottom: 1.5px solid var(--ink-soft);
+  outline: none;
+}
+.rangeBtn {
+  padding: 0 8px;
+  font: 400 var(--fs-xs) var(--font-hand);
+  color: var(--ink-soft);
+  background: var(--paper);
+  border: 1.2px dashed var(--pencil-light);
+  border-radius: 999px;
+  cursor: pointer;
+}
+.rangeBtn:hover {
+  background: var(--highlighter);
+}
+.rangeOn {
+  border: 1.5px solid var(--ink);
+  font-weight: 700;
+}
+.scaleRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 4px;
+}
+.scaleNote {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 30px;
+  padding: 1px 5px;
+  border: 1.5px solid var(--ink-soft);
+  border-radius: 8px;
+  background: var(--paper-sheet);
+  line-height: 1.1;
+}
+.scaleNote b {
+  font: 700 var(--fs-sm) var(--font-hand);
+}
+.scaleNote i {
+  font: 400 10px var(--font-hand);
+  font-style: normal;
+  color: var(--pencil);
+}
+.sn_root {
+  background: var(--ink);
+  color: var(--paper-sheet);
+  border-color: var(--ink);
+}
+.sn_root i {
+  color: color-mix(in srgb, var(--paper-sheet), transparent 25%);
+}
+.sn_guide {
+  color: var(--green-pen);
+  border-color: var(--green-pen);
+}
+.sn_colour {
+  color: var(--blue-pen);
+  border-color: var(--blue-pen);
+}
+.sn_pass {
+  border-style: dashed;
+  opacity: 0.7;
+}
+/* the analysis under the chord symbols */
+.score .roman {
+  font: 700 10.5px var(--font-hand);
+  fill: var(--blue-pen);
+  opacity: 0.85;
+}
+
+/* chord symbols chosen for the harmony desk */
+.csymSel {
+  fill: color-mix(in srgb, var(--highlighter-strong), transparent 35%);
+  stroke: var(--blue-pen);
+  stroke-width: 1.4;
+  stroke-dasharray: 4 3;
+}
+
+.writing {
+  cursor: crosshair;
+}
+
+/* ── the card of the chosen chords: it opens under their line ── */
+.cardSlot {
+  position: absolute;
+  z-index: 3;
+  width: min(640px, 96%);
+}
+.card {
+  padding: 8px 12px 8px;
+  background: var(--paper-sheet);
+  border: 1.5px solid var(--ink);
+  border-radius: 10px;
+  box-shadow: var(--shadow-note), 0 16px 34px -18px rgba(60, 45, 20, 0.6);
+  cursor: default;
+  user-select: text;
+  animation: cardIn 0.14s ease;
+}
+@keyframes cardIn {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+.cardHead {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.cardHead b {
+  font: 700 var(--fs-lg) var(--font-hand);
+  color: var(--ink);
+}
+.cardHead em {
+  font: 700 var(--fs-sm) var(--font-hand);
+  font-style: normal;
+  color: var(--blue-pen);
+}
+.cardHead span {
+  flex: 1;
+  font: 400 var(--fs-xs) var(--font-hand);
+  color: var(--pencil);
+}
+.cardBtn {
+  padding: 0 6px;
+  font: 400 var(--fs-sm) var(--font-hand);
+  color: var(--ink-soft);
+  background: none;
+  border: 1.2px solid transparent;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.cardBtn:hover {
+  background: var(--highlighter);
+  border-color: var(--pencil-light);
+}
+.cardLine {
+  margin: 2px 0 0;
+  font: 400 var(--fs-xs) var(--font-hand);
+  color: var(--ink);
+}
+.cardLine i,
+.cardLabel {
+  font: 400 var(--fs-xs) var(--font-hand);
+  font-style: normal;
+  color: var(--pencil);
+  margin-right: 4px;
+}
+.cardRow {
+  margin-top: 6px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+.cardLabel {
+  min-width: 78px;
+}
+.chipBtn {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  padding: 1px 9px;
+  background: var(--paper);
+  border: 1.3px solid var(--pencil-light);
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background 0.1s, border-color 0.1s, transform 0.1s;
+}
+.chipBtn:hover,
+.chipBtn:focus-visible {
+  background: var(--highlighter);
+  border-color: var(--ink);
+  transform: translateY(-1px);
+  outline: none;
+}
+.chipBtn b {
+  font: 700 var(--fs-sm) var(--font-hand);
+  color: var(--ink);
+}
+.chipBtn i {
+  font: 400 10.5px var(--font-hand);
+  font-style: normal;
+  color: var(--blue-pen);
+}
+.cardList {
+  margin: 4px 0 0;
+  padding-left: 16px;
+  font: 400 var(--fs-xs) var(--font-hand);
+  color: var(--ink);
+}
+.cardTop {
+  /* the name of what is chosen and the line that explains: always in view, whatever the card is scrolled to */
+  position: sticky;
+  top: -8px;
+  z-index: 2;
+  margin: -8px -12px 0;
+  padding: 8px 12px 6px;
+  background: color-mix(in srgb, var(--sticky), var(--paper-sheet) 70%);
+  border-bottom: 1.2px dashed var(--pencil-light);
+}
+.cardWhy {
+  /* a fixed height: the card does not jump as the text changes */
+  margin: 6px 0 0;
+  padding: 4px 8px;
+  height: 4.4em;
+  overflow-y: auto;
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  font: 400 var(--fs-xs) var(--font-hand);
+  color: var(--ink);
+  background: var(--sticky);
+  border-radius: 6px;
+}
+.cardWhy span {
+  flex: 1;
+}
+.undoBtn {
+  flex: none;
+  padding: 1px 10px;
+  font: 700 var(--fs-sm) var(--font-hand);
+  color: var(--paper-sheet);
+  background: var(--ink);
+  border: none;
+  border-radius: 999px;
+  cursor: pointer;
+}
+.undoBtn:hover {
+  background: var(--red-pen);
+}
+.previewTag {
+  margin: 0 0 2px;
+  text-align: center;
+  font: 700 var(--fs-sm) var(--font-hand);
+  color: var(--purple-pen);
+  min-height: 1.3em;
+}
+
+/* the harmony tools menu */
+.hmenu {
+  width: min(520px, 92vw);
+  max-height: 70vh;
+}
+.acc {
+  margin: 4px 0;
+  border: 1.2px solid var(--paper-edge);
+  border-radius: 8px;
+  padding: 2px 8px 6px;
+  background: var(--paper);
+}
+.acc summary {
+  padding: 4px 0;
+  font: 700 var(--fs-sm) var(--font-hand);
+  color: var(--ink);
+  cursor: pointer;
+}
+.acc[open] {
+  background: var(--paper-sheet);
+  border-color: var(--ink-soft);
+}
+.acc[open] > *:not(summary) {
+  margin-bottom: 6px;
+}
+
+/* the chord card, in the neck panel */
+.cardDock {
+  margin-top: 6px;
+}
+.cardDock .card {
+  box-shadow: none;
+  border-color: var(--ink-soft);
+  background: color-mix(in srgb, var(--sticky), var(--paper-sheet) 70%);
+}
+
+/* the place a click in the chord lane would write a chord: a slot, like the box that then opens */
+.csymAdd rect {
+  fill: var(--sticky);
+  stroke: var(--pencil-light);
+  stroke-width: 1.2;
+  stroke-dasharray: 3 3;
+}
+.score .csymAdd text {
+  font: 400 11px var(--font-hand);
+  fill: var(--ink-soft);
+}
+
+/* how a suggestion sits with the melody */
+.chipFits {
+  border-color: var(--green-pen);
+  box-shadow: inset 0 -3px 0 -1px color-mix(in srgb, var(--green-pen), transparent 60%);
+}
+.chipClash {
+  border-color: var(--red-pen);
+  border-style: dashed;
+  opacity: 0.75;
+}
+.cardKey {
+  margin: 6px 0 0;
+  font: 400 10.5px var(--font-hand);
+  color: var(--pencil);
+}
+.keyFits,
+.keyClash {
+  display: inline-block;
+  width: 16px;
+  height: 9px;
+  margin: 0 4px 0 8px;
+  border-radius: 999px;
+  vertical-align: -1px;
+  border: 1.3px solid var(--green-pen);
+}
+.keyClash {
+  border: 1.3px dashed var(--red-pen);
+}
+.card {
+  max-height: 46vh;
+  overflow-y: auto;
+}
+
+/* a chord's card and the neck, side by side: the piece stays in view above */
+.dockSplit {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+}
+.dockSplit .neckWrap {
+  max-width: none;
+  width: 100%;
+  margin: 0;
+  overflow: hidden;
+}
+.dockSplit .neckWrap svg {
+  min-width: 0;
+}
+.dockSplit .card {
+  max-height: 300px;
+}
+@media (max-width: 1150px) {
+  .dockSplit {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ── bars chosen on the page ── */
+.barSel {
+  fill: color-mix(in srgb, var(--tab-blue), transparent 55%);
+  stroke: var(--blue-pen);
+  stroke-width: 1.2;
+  stroke-dasharray: 5 4;
+}
+.barPill {
+  cursor: pointer;
+}
+.barPill rect {
+  fill: var(--paper);
+  stroke: var(--pencil-light);
+  stroke-width: 1;
+}
+.barPill:hover rect {
+  fill: var(--highlighter);
+  stroke: var(--ink);
+}
+.barPillOn rect {
+  fill: var(--blue-pen);
+  stroke: var(--blue-pen);
+}
+.score .barPillOn text {
+  fill: var(--paper-sheet);
+}
+.score .barPill text {
+  font-weight: 700;
+  fill: var(--ink-soft);
+}
+.cardSel {
+  font: 700 var(--fs-xs) var(--font-hand);
+  color: var(--ink);
+  background: var(--paper);
+  border: 1.2px solid var(--pencil-light);
+  border-radius: 6px;
+  padding: 1px 4px;
+}
+.sliders {
+  margin: 6px 0 0 82px;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px 10px;
+}
+.sliderBox {
+  display: flex;
+  flex-direction: column;
+  font: 700 var(--fs-xs) var(--font-hand);
+  color: var(--ink);
+}
+.sliderBox span i {
+  font-style: normal;
+  font-weight: 400;
+  color: var(--pencil);
+}
+.sliderBox input {
+  width: 100%;
+  accent-color: var(--ink);
+  margin: 0;
+}
+.sliderBox em {
+  display: flex;
+  font: 400 10px var(--font-hand);
+  font-style: normal;
+  color: var(--pencil);
+}
+.sliderBox em b {
+  flex: 1;
+}
+.soloBtn {
+  padding: 3px 14px;
+  font: 700 var(--fs-sm) var(--font-hand);
+  color: var(--paper-sheet);
+  background: var(--ink);
+  border: none;
+  border-radius: var(--wobble-1);
+  cursor: pointer;
+  box-shadow: var(--shadow-press);
+}
+.soloBtn:hover {
+  background: var(--blue-pen);
+}
+.cardWhy ul {
+  margin: 0;
+  padding-left: 16px;
+  flex: 1;
+}
+.dockSplit .card {
+  max-height: 330px;
+}
+
+/* the marks of harmonic analysis: brackets for a ii and its V, arrows for a dominant resolving */
+.rel path {
+  fill: none;
+  stroke: var(--blue-pen);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.rel marker path {
+  fill: var(--blue-pen);
+  stroke: none;
+}
+.relDashed {
+  stroke-dasharray: 4 3;
+}
+.legendMark {
+  width: 30px;
+  height: 12px;
+  vertical-align: -2px;
+  margin: 0 3px 0 8px;
+}
+.legendMark path {
+  fill: none;
+  stroke: var(--blue-pen);
+  stroke-width: 1.5;
+}
+.legendMark .legendFill {
+  fill: var(--blue-pen);
+  stroke: none;
+}
+.legendDash path {
+  stroke-dasharray: 4 3;
+}
+
+/* what was just written (one line, always there so nothing moves), and what the pointer is on */
+.cardDone {
+  margin: 4px 0 0;
+  height: 1.45em;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font: 700 var(--fs-xs) var(--font-hand);
+  color: var(--green-pen);
+}
+.cardHintLine {
+  margin: 4px 0 0;
+  height: 2.9em;
+  overflow: hidden;
+  font: 400 var(--fs-xs) var(--font-hand);
+  color: var(--ink-soft);
+}
+.cardDone + .cardWhy,
+.cardHintLine + .cardWhy {
+  margin-top: 2px;
+}
+/* the name of the chord drawn on the neck: under the neck, its place always kept */
+.previewTag {
+  margin: 2px 0 0;
+  height: 1.4em;
+}
+
+/* with the pencil in hand, everything that is not the staff steps back: chords, analysis, tab, bar numbers */
+.writing .lane,
+.writing .csymSel,
+.writing .rel,
+.writing .barPill,
+.writing .tabLine,
+.writing .cursor,
+.writing .score .csym,
+.writing .score .roman,
+.writing .score .tabName,
+.writing .score .tabNum,
+.writing .score .tabFill,
+.writing .score .tabLost {
+  opacity: 0.22;
+  transition: opacity 0.2s;
+}
+.lane,
+.rel,
+.barPill,
+.tabLine,
+.score .csym,
+.score .roman,
+.score .tabName,
+.score .tabNum,
+.score .tabFill {
+  transition: opacity 0.2s;
+}
+/* the staff itself gets a little darker to write on */
+.writing .line {
+  stroke: var(--pencil);
+}
+.guide {
+  stroke: var(--blue-pen);
+  stroke-width: 1;
+  stroke-dasharray: 2 4;
+  opacity: 0.55;
+  fill: none;
+}
+
+/* a new bar: a ＋ on the bar line, in the strip over the line of music */
+.insMark line {
+  stroke: var(--green-pen);
+  stroke-width: 2;
+  stroke-dasharray: 4 3;
+}
+.insMark circle {
+  fill: var(--green-pen);
+}
+.score .insMark text {
+  font: 700 12px var(--font-hand);
+  fill: var(--paper-sheet);
+}
+.score .insMark .insSay {
+  font: 700 11px var(--font-hand);
+  fill: var(--green-pen);
+  paint-order: stroke;
+  stroke: var(--paper-sheet);
+  stroke-width: 4px;
+}
+
+/* the tools of the chosen bars: a small strip on the page, just over them */
+.barTools {
+  position: absolute;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 6px;
+  background: var(--blue-pen);
+  border-radius: 9px;
+  box-shadow: var(--shadow-note);
+  cursor: default;
+  white-space: nowrap;
+  animation: cardIn 0.12s ease;
+}
+.barTools span {
+  padding: 0 6px 0 2px;
+  font: 700 var(--fs-xs) var(--font-hand);
+  color: var(--paper-sheet);
+}
+.barTools button {
+  padding: 1px 9px;
+  font: 700 var(--fs-xs) var(--font-hand);
+  color: var(--ink);
+  background: var(--paper-sheet);
+  border: none;
+  border-radius: 7px;
+  cursor: pointer;
+}
+.barTools button:hover:not(:disabled) {
+  background: var(--highlighter);
+}
+.barTools button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.barTools .barToolDel:hover {
+  background: var(--red-pen);
+  color: var(--paper-sheet);
+}
+/* bar numbers read as buttons */
+.barPill rect {
+  stroke: var(--ink-soft);
+  stroke-width: 1.2;
+}
+/* one more bar, after the last bar line */
+.endPlus {
+  cursor: pointer;
+}
+.endPlus rect {
+  fill: var(--paper);
+  stroke: var(--green-pen);
+  stroke-width: 1.5;
+  stroke-dasharray: 5 4;
+}
+.score .endPlus text {
+  font: 700 13px var(--font-hand);
+  fill: var(--green-pen);
+}
+.endPlus:hover rect {
+  fill: var(--sticky-green);
+  stroke-dasharray: none;
+}
+
+/* a chosen bar's number: light on blue (said after the plain pill's colours, and more exactly, so it wins) */
+.score .barPill.barPillOn rect {
+  fill: var(--blue-pen);
+  stroke: var(--blue-pen);
+}
+.score .barPill.barPillOn text {
+  fill: var(--paper-sheet);
+}
+
+.sliderInline {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font: 700 var(--fs-xs) var(--font-hand);
+  color: var(--ink);
+}
+.sliderInline i {
+  font-style: normal;
+  font-weight: 400;
+  color: var(--pencil);
+}
+.sliderInline input {
+  width: 110px;
+  accent-color: var(--ink);
+}
+
+.delPiece:hover {
+  background: var(--red-pen-soft) !important;
+  border-color: var(--red-pen) !important;
+}
+
+/* ── a tighter toolbar: one line on a wide screen ── */
+.tools {
+  padding: 6px var(--sp-3) 5px;
+}
+.bar {
+  gap: 4px 12px;
+}
+.title {
+  flex: 1 1 160px;
+  min-width: 120px;
+  font-size: var(--fs-lg);
+}
+.palette {
+  gap: 5px 10px;
+}
+.tools .palette {
+  margin-top: 4px;
+  padding-top: 5px;
+}
+.group {
+  gap: 3px;
+}
+.tool {
+  min-width: 34px;
+  height: 34px;
+  padding: 0 7px;
+}
+.toolTxt {
+  font-size: var(--fs-sm);
+}
+.durIcon {
+  width: 15px;
+  height: 21px;
+}
+.field {
+  gap: 4px;
+  font-size: var(--fs-xs);
+}
+.field select,
+.field input {
+  font-size: var(--fs-sm);
+}
+.field input {
+  width: 52px;
+}
+.eraseSel {
+  height: 34px;
+  padding: 0 4px;
+  font: 400 var(--fs-sm) var(--font-hand);
+  color: var(--pencil);
+  background: var(--paper);
+  border: 1.5px dashed var(--pencil-light);
+  border-radius: var(--wobble-1);
+  cursor: pointer;
+}
+
+.restGhost {
+  fill: color-mix(in srgb, var(--red-pen), transparent 82%);
+  stroke: var(--red-pen);
+  stroke-width: 1.2;
+  stroke-dasharray: 4 3;
+}
+.eraseSel {
+  width: 84px;
+}
+.palette .spacer {
+  flex: 0 0 4px;
+}
+.palette .spacer {
+  display: none;
+}
+.eraseSel {
+  width: 72px;
+}
+.palette {
+  gap: 5px 8px;
+}
+
+/* a silence the composer wrote: in ink, like a note */
+.restInk {
+  fill: var(--ink);
+}
+.restInkStroke {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.restSel .restInk {
+  fill: var(--blue-pen);
+}
+.restSel .restInkStroke {
+  stroke: var(--blue-pen);
+}
+.restTool {
+  padding: 0 14px 0 8px;
+}
+.restTool.toolOn {
+  background: var(--red-pen-soft);
+  border-color: var(--red-pen);
+  color: var(--red-pen);
+}
+
+/* with the pencil, the bar numbers are not buttons */
+.writing .barPill {
+  cursor: crosshair;
+  pointer-events: none;
+}
+
+.tie {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  pointer-events: none;
+}
+.repeat rect,
+.repeat circle {
+  fill: var(--ink);
+}
+.repeat line {
+  stroke: var(--ink);
+  stroke-width: 1.3;
+}
+.barTools .barToolOn {
+  background: var(--blue-pen);
+  color: var(--paper-sheet);
+}
+.barTools .barToolOn,
+.barTools .barToolOn:hover {
+  background: var(--highlighter);
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1.5px var(--ink);
+}
+
+/* saved or not */
+.saveState {
+  flex: none;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font: 700 var(--fs-xs) var(--font-hand);
+  color: var(--green-pen, #2e7d32);
+  white-space: nowrap;
+}
+.saveDirty {
+  color: var(--ink);
+  background: var(--highlighter);
+  box-shadow: inset 0 0 0 1.3px var(--ink-soft);
+}
+.revert {
+  flex: none;
+  padding: 0 2px;
+  font: 400 var(--fs-xs) var(--font-hand);
+  color: var(--ink-soft);
+  background: none;
+  border: none;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.loadBox {
+  width: min(560px, 90vw);
+}
+.loadBox p {
+  margin: 0 0 6px;
+  font: 400 var(--fs-sm) var(--font-hand);
+  color: var(--ink-soft);
+}
+.loadBox textarea {
+  width: 100%;
+  box-sizing: border-box;
+  font: 400 12px var(--font-mono, monospace);
+  word-break: break-all;
+}
+.bar .title {
+  flex: 1 1 110px;
+  min-width: 90px;
+}
+.bar .field select {
+  max-width: 96px;
+}
+
+/* saved or not: in the page's header, beside the modes */
+.saveCard {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px 6px 12px;
+  border: 1.3px dashed var(--pencil-light);
+  border-radius: 10px;
+  background: var(--paper-sheet);
+}
+.saveCardDirty {
+  border: 1.5px solid var(--ink);
+  box-shadow: 2px 2px 0 var(--ink);
+}
+.saveDot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--green-pen);
+}
+.saveCardDirty .saveDot {
+  background: #e0a100;
+  box-shadow: 0 0 0 3px #f6e3a8;
+}
+.saveWords {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+  margin-right: 4px;
+}
+.saveWords b {
+  font: 700 var(--fs-md, 15px) var(--font-hand);
+  color: var(--ink);
+}
+.saveWords i {
+  font: 400 var(--fs-xs) var(--font-hand);
+  color: var(--ink-soft);
+  font-style: normal;
+}
+
+/* the 1st and 2nd endings */
+.volta line {
+  stroke: var(--ink);
+  stroke-width: 1.3;
+}
+.score .volta text {
+  font: 700 12px var(--font-hand);
+  fill: var(--ink);
+}
+
+.cardDel {
+  color: var(--red-pen);
+  border-color: color-mix(in srgb, var(--red-pen), transparent 60%);
+  white-space: nowrap;
+}
+.cardDel:hover {
+  background: var(--red-pen-soft);
+  border-color: var(--red-pen);
+}
+
+.notice {
+  flex: 1 1 100%;
+  padding: 3px 9px;
+  border-radius: 7px;
+  background: var(--highlighter);
+  font: 400 var(--fs-xs) var(--font-hand);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+/* the analysis: softer moves, and the chain of fifths over the chord row */
+.relDotted {
+  stroke-dasharray: 1 4;
+}
+.legendDot path {
+  stroke-dasharray: 1 4;
+}
+.rel .relCycle path {
+  stroke: var(--blue-pen);
+  stroke-width: 1.2;
+  opacity: 0.8;
+}
+.rel .relCycle .relCycleHead {
+  fill: var(--blue-pen);
+  stroke: none;
+}
+.score .relCycle text {
+  font: 700 8px var(--font-hand);
+  fill: var(--blue-pen);
+  paint-order: stroke;
+  stroke: var(--paper-sheet);
+  stroke-width: 3px;
+}
+
+/* the pointer of the chord row: where a click writes a chord, and what it stands over */
+.chordPoint line {
+  stroke: var(--blue-pen);
+  stroke-width: 1.2;
+  stroke-dasharray: 3 3;
+  opacity: 0.75;
+}
+.chordPoint .chordPointHead {
+  fill: var(--blue-pen);
+}
+.chordPoint .chordPointRing {
+  fill: color-mix(in srgb, var(--highlighter), transparent 35%);
+  stroke: var(--blue-pen);
+  stroke-width: 1.6;
+}
+.chordPoint .chordPointBeat {
+  stroke-width: 3.5;
+  stroke-dasharray: none;
+  opacity: 1;
+}
+.score .chordPoint text {
+  font: 700 11px var(--font-hand);
+  fill: var(--blue-pen);
+  paint-order: stroke;
+  stroke: var(--paper-sheet);
+  stroke-width: 3px;
+}

@@ -13,6 +13,10 @@ export interface FitState {
   /** Show every chord tone on the neck, softly. */
   ghosts: boolean
   recent: string[]
+  /** Fit a typed chord to the hand, name the notes put on the neck, or write a piece and see it on the neck. */
+  mode: 'fit' | 'name' | 'compose'
+  /** The notes put on the neck in naming mode, as a shape: a fret or x per string, lowest string first. */
+  placed: string
   /** 2: every string may sound (doublings, string toggles). An older save asked for 4 notes at most by default. */
   version?: number
 }
@@ -24,6 +28,8 @@ export const DEFAULT_FIT: FitState = {
   labels: 'deg',
   ghosts: true,
   recent: [],
+  mode: 'fit',
+  placed: '',
 }
 
 export const readFit = (): FitState => {
@@ -39,11 +45,21 @@ const ROOTS = ['bass', 'free', 'none']
 const DENSITIES = ['full', 'essential', 'shell']
 
 /**
- * The address of a fitted chord, to share it: ?c=Bb13%2311&w=8-11&v=drop2&r=free&n=shell&m=5&o=1&k=0&x=04 (x: silent strings).
+ * The address of the page, to share it. Naming: ?mode=name&s=x-8-x-9-9. Fitting: ?c=Bb13%2311&w=8-11&v=drop2&r=free&n=shell&m=5&o=1&k=0&x=04 (x: silent strings).
  * The chord and the window always; a setting only when it is not the default.
  */
 export function toQuery(st: FitState): URLSearchParams {
   const q = new URLSearchParams()
+  if (st.mode === 'compose') {
+    // the composer writes its piece into the address itself
+    q.set('mode', 'compose')
+    return q
+  }
+  if (st.mode === 'name') {
+    q.set('mode', 'name')
+    if (st.placed.replace(/[x-]/g, '')) q.set('s', st.placed)
+    return q
+  }
   q.set('c', st.chord)
   q.set('w', `${st.win.from}-${st.win.to}`)
   const d = DEFAULT_FIT.opts
@@ -60,6 +76,11 @@ export function toQuery(st: FitState): URLSearchParams {
 
 /** A shared address over the saved state: what the address says wins, what it leaves out is reset to the default. */
 export function fromQuery(q: URLSearchParams, saved: FitState): FitState {
+  if (q.get('mode') === 'compose') return { ...saved, mode: 'compose' }
+  if (q.get('mode') === 'name') {
+    const shape = q.get('s') ?? ''
+    return { ...saved, mode: 'name', placed: /^(x|\d{1,2})(-(x|\d{1,2}))*$/.test(shape) ? shape : saved.placed }
+  }
   if (!q.get('c')) return saved
   const d = DEFAULT_FIT.opts
   const w = q.get('w')?.match(/^(\d{1,2})-(\d{1,2})$/)
@@ -69,6 +90,7 @@ export function fromQuery(q: URLSearchParams, saved: FitState): FitState {
   const m = Number(q.get('m'))
   return {
     ...saved,
+    mode: 'fit',
     chord: q.get('c')!,
     win: { from, to },
     opts: {

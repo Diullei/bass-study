@@ -62,6 +62,11 @@ export const KEYS = {
   shapeStyle: 'bs.shapeStyle',
   /** Chord fitter: the chord typed, the hand window, the voicing settings. */
   fit: 'bs.fit',
+  /** Composer: the piece being written, and how the arranger voices it. */
+  compose: 'bs.compose',
+  composeOpts: 'bs.compose.opts',
+  /** Composer: every piece saved in this browser, and which one is open. */
+  composeLib: 'bs.compose.lib',
   /** Backing track for practice: band feel and whether the written line is played. */
   backing: 'bs.backing',
 } as const
