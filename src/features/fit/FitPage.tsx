@@ -1,13 +1,14 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { Button, Checkbox, Lead, Notebook, PageTitle, Section, Segmented, UnitLabel } from '../../ui'
 import { NotebookHeader } from '../shell/NotebookHeader'
 import { ShapeRef } from '../../notation/ShapeRef'
 import { useHandSize, useLefty, useLowTop, useShowFingers } from '../../state/prefs'
 import { parseChord, type ParsedChord, type PTone } from '../../theory/chordParse'
-import { fingerings, fingeringWords, reachAt } from '../../theory/fingering'
-import { nameChord, type ChordName } from '../../theory/chordName'
-import { NameAnswer, readPlaced, writePlaced } from './NameMode'
+import { fingeringWords, reachAt } from '../../theory/fingering'
+import { type ChordName } from '../../theory/chordName'
+import { NameAnswer } from './NameMode'
+import { useNaming } from './useNaming'
 import { Composer } from './compose/Composer'
 import { INST } from '../../theory/instrument'
 import { nm } from '../../theory/notes'
@@ -16,7 +17,7 @@ import { useClip } from '../chords/sound'
 import { IV_NAME, LIMITS, pitchName } from '../chords/voicing'
 import { fitChord, NECK_FRETS, type Density, type Fit, type FitOpts, type RootMode, type VoicingKind, type Win } from './fit'
 import { HandNeck, windowWords, type NeckDot } from './HandNeck'
-import { toQuery, useFitState, type FitState } from './state'
+import { fromQuery, toQuery, useFitState, type FitState } from './state'
 import s from './Fit.module.css'
 
 const EXAMPLES = ['Cmaj7', 'Dm9', 'G13#11', 'Bb7alt', 'F#m7b5', 'Eb6/9', 'A7sus4b9', 'Cm(maj7)', 'D/F#', 'Gmaj7/B', 'Am7 2nd inversion', 'C7(b9,#11)', 'Edim7', 'Fadd9/A']
@@ -75,12 +76,25 @@ export function FitPage() {
     return () => window.clearTimeout(t)
   }, [parsed, set])
 
-  // the address follows the chord, the window and the settings, so the page can be shared as it is
+  // the address follows the chord, the window and the settings, so the page can be shared as it is. The other way too:
+  // an address that arrives from outside while the page is open (a link of the "Name a chord" widget) is taken in.
+  const seen = useRef(params.toString())
   useEffect(() => {
+    const now = params.toString()
+    const arrived = now !== seen.current && (params.get('mode') === 'name' || params.has('c'))
+    seen.current = now
+    if (arrived && now !== toQuery(st).toString()) {
+      const next = fromQuery(params, st)
+      setText(next.chord)
+      return set(next)
+    }
     if (st.mode === 'compose') return
     const q = toQuery(st)
-    if (q.toString() !== params.toString()) setParams(q, { replace: true })
-  }, [st, params, setParams])
+    if (q.toString() !== now) {
+      seen.current = q.toString()
+      setParams(q, { replace: true })
+    }
+  }, [st, params, setParams, set])
 
   const result = useMemo(() => (chord ? fitChord(chord, st.win, opts) : null), [chord, st.win, opts.voicing, opts.root, opts.density, opts.maxNotes, opts.open, opts.clarity, opts.off.join(), hand]) // eslint-disable-line react-hooks/exhaustive-deps
   const list = useMemo(() => (result ? [...result.inside, ...result.near] : []), [result])
@@ -129,31 +143,8 @@ export function FitPage() {
   // ── naming: the notes put on the neck, and what chord they are ──
   const naming = st.mode === 'name'
   const composing = st.mode === 'compose'
-  const placed = useMemo(() => readPlaced(st.placed), [st.placed])
-  const placedNotes = useMemo(() => placed.flatMap((f, str) => (f == null ? [] : [{ str, fret: f, midi: INST.open[str] + f }])), [placed])
-  const names = useMemo(() => nameChord(placedNotes.map((n) => n.midi), 8), [placedNotes])
-  const [namePick, setNamePick] = useState(0)
-  useEffect(() => setNamePick(0), [names])
-  const reading: ChordName | null = names[namePick] ?? null
-  const placedFing = useMemo(() => (placedNotes.length ? (fingerings(placedNotes.map((n) => ({ str: n.str, fret: n.fret })), hand)[0] ?? null) : null), [placedNotes, hand])
-  const place = (str: number, fret: number) => {
-    const next = [...placed]
-    next[str] = next[str] === fret ? null : fret
-    set({ placed: writePlaced(next) })
-  }
-  const nameDots: NeckDot[] = placedNotes.map((n, i) => {
-    const d = reading?.degrees[i]
-    const t = reading ? (reading.chord.tones.find((x) => x.pc === n.midi % 12) ?? (reading.chord.bass?.pc === n.midi % 12 ? reading.chord.bass : null)) : null
-    return {
-      str: n.str,
-      fret: n.fret,
-      label: d && st.labels === 'deg' ? d : t ? nm(t.note) : pitchName(n.midi).replace(/-?\d+$/, ''),
-      pen: d ? penOf(d) : undefined,
-      root: d === 'R',
-      finger: showFingers && placedFing ? placedFing.fingers[i] || undefined : undefined,
-      title: `${INST.names[n.str]} string, ${n.fret ? `fret ${n.fret}` : 'open'}: ${pitchName(n.midi)}${d ? ` (${d})` : ''}`,
-    }
-  })
+  const nameIt = useNaming(st.placed, (placed) => set({ placed }), st.labels)
+  const { notes: placedNotes, names, pick: namePick, setPick: setNamePick, fingering: placedFing, place, dots: nameDots } = nameIt
   const fitThis = (n: ChordName) => {
     const fr = placedNotes.map((x) => x.fret).filter((f) => f > 0)
     const from = fr.length ? Math.min(...fr) : 1
@@ -164,7 +155,8 @@ export function FitPage() {
   }
 
   const play = (roll: boolean) => {
-    const ms = naming ? [...placedNotes].sort((a, b) => a.midi - b.midi).map((n) => n.midi) : (cur?.notes.map((n) => n.midi) ?? [])
+    if (naming) return nameIt.play(roll)
+    const ms = cur?.notes.map((n) => n.midi) ?? []
     if (!ms.length) return
     clip.once([{ notes: ms.map((m, i) => ({ t: roll ? i * 0.3 : 0, midi: m, dur: roll ? 3.6 - i * 0.3 : 3.6, vel: 0.8 })), cues: [], beats: 4 }], 90)
   }
@@ -226,7 +218,7 @@ export function FitPage() {
                 <Button onClick={() => play(true)} disabled={!placedNotes.length} title="Play the notes one after the other, low to high">
                   ♪ Arpeggio
                 </Button>
-                <Button variant="pencil" onClick={() => set({ placed: '' })} disabled={!placedNotes.length}>
+                <Button variant="pencil" onClick={nameIt.clear} disabled={!placedNotes.length}>
                   Clear
                 </Button>
               </div>

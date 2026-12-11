@@ -1,4 +1,5 @@
 import { useLowTop, useShapeStyle } from '../state/prefs'
+import { FretInlays } from './FretInlays'
 import s from './ShapeRef.module.css'
 import { INST } from '../theory/instrument'
 
@@ -35,6 +36,7 @@ function Glyph({ toks }: { toks: string[] }) {
   const y = (str: number) => 3 + (lowTop ? str : top - str) * sp
   return (
     <svg className={s.glyph} viewBox={`0 0 ${W} ${H}`} style={{ width: `${W / 15}em` }} aria-hidden>
+      <FretInlays frets={Array.from({ length: n }, (_, k) => from + k)} x={(f) => left + (f - from + 0.5) * fw} cy={3 + (top * sp) / 2} gap={sp} r={1.7} opacity={0.4} />
       {toks.map((t, i) => (
         <line key={i} className={t === 'x' ? s.gMute : s.gString} x1={left} y1={y(i)} x2={W - 1} y2={y(i)} />
       ))}

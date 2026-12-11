@@ -586,7 +586,7 @@ export function substitutes(song: Song, sym: string, from: number, to: number, n
     return m++
   })
   // its plainest name, whatever note ends up lowest: the mirror is a set of notes, not an inversion
-  const cands = nameChord(midis, 8).filter((x) => !x.rootless)
+  const cands = nameChord(midis, 8, { key: song.key }).filter((x) => !x.rootless)
   const named = cands.find((x) => !/b13|#|add|\(|sus|no3/.test(x.typed.replace(/\/.*$/, '').slice(1))) ?? cands[0]
   if (named) {
     const it = mk(named.typed.replace(/\/[A-G][#b]?$/, ''), 'mirror', `Negative harmony: each note of ${cur} reflected around the middle of the key (between the tonic and its fifth). The pull is the same, pointed the other way: what rose now falls.`)

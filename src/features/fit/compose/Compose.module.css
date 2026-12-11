@@ -1875,11 +1875,12 @@
   stroke: none;
 }
 .score .relCycle text {
-  font: 700 8px var(--font-hand);
+  font: 700 10.5px var(--font-hand);
   fill: var(--blue-pen);
   paint-order: stroke;
   stroke: var(--paper-sheet);
   stroke-width: 3px;
+  stroke-linejoin: round;
 }
 
 /* the pointer of the chord row: where a click writes a chord, and what it stands over */
@@ -1908,4 +1909,52 @@
   paint-order: stroke;
   stroke: var(--paper-sheet);
   stroke-width: 3px;
+}
+
+/* the analysis, second batch: tags on one chord, modal lines, the "?" of a chord with no explanation */
+.rel .relTag rect {
+  fill: color-mix(in srgb, var(--blue-pen) 13%, var(--paper-sheet));
+  stroke: color-mix(in srgb, var(--blue-pen) 35%, transparent);
+  stroke-width: 0.8;
+}
+.score .relTag text {
+  font: 700 10.5px var(--font-hand);
+  fill: var(--blue-pen);
+  stroke: none;
+}
+.rel .relModal path:first-of-type {
+  stroke-dasharray: 5 3;
+}
+.score .roman .unsure {
+  fill: var(--pencil);
+  font-weight: 400;
+}
+.legendTag {
+  display: inline-block;
+  min-width: 26px;
+  margin: 0 3px 0 8px;
+  padding: 0 4px;
+  border: 1px solid var(--blue-pen);
+  border-radius: 8px;
+  font: 700 8px/11px var(--font-hand);
+  color: var(--blue-pen);
+  text-align: center;
+  vertical-align: 1px;
+}
+.legendQ {
+  margin: 0 3px 0 8px;
+  color: var(--pencil);
+  font-weight: 700;
+}
+.legendRow {
+  white-space: nowrap;
+}
+.legendRow {
+  flex-basis: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: var(--fs-xs);
+}
+.legendRow > span + span {
+  margin-left: 4px;
 }

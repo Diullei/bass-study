@@ -24,9 +24,8 @@
   font: 700 11px var(--font-hand);
   fill: var(--pencil);
 }
-.board .inlay {
-  font-size: 10px;
-  fill: var(--pencil-light);
+.board .fnumKey {
+  fill: var(--ink-soft);
 }
 .board .dot {
   fill: var(--paper-sheet);

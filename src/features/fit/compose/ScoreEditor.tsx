@@ -2,8 +2,8 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEven
 import { parseChord } from '../../../theory/chordParse'
 import { INST } from '../../../theory/instrument'
 import type { Arrangement } from './arrange'
-import type { Relation } from './harmony'
-import { borrowings, RELATION_SAYS } from './harmony'
+import type { KeyArea, Relation } from './harmony'
+import { borrowings, keyName, RELATION_SAYS } from './harmony'
 import { barTicks, beatTicks, keyOf, noteName, stepOf, type SNote, type Song, tieTarget, chordSlots } from './song'
 import s from './Compose.module.css'
 
@@ -17,11 +17,32 @@ const ABOVE = 48
 const STAFF = 40
 const BELOW = 62
 const TABGAP = 11
+/** Height of one lane of marks over the chord row: a label (10.5 px) on its line, with air under it. */
+const LH = 17
+const UNSURE = 'The analysis has no explanation for this chord here: check it yourself.'
 const PADL = 24
 const PADR = 8
 /** Highest and lowest staff step a note may be written on (G2, the bottom line, is 18). */
 export const STEP_HI = 35
 export const STEP_LO = 5
+
+/** A mark of the analysis over the chord row, placed: its chords, its text, the lane it is in, and the stretch of each system it covers. */
+interface PlacedMark {
+  key: number
+  rel: Relation
+  ms: { id: number; t: number }[]
+  text: string
+  say: string
+  tag: boolean
+  lane: number
+  segs: { line: number; x0: number; x1: number }[]
+  lx: number
+  lw: number
+  head: boolean
+}
+
+/** The kinds of mark that lead somewhere (an arrowhead at the end): chains, turnarounds, approaches. */
+const HEADED = new Set<Relation['kind']>(['cycle', 'thirds', 'subchain', 'sideslip', 'turnaround', 'cadence', 'approach', 'mediant'])
 
 export interface ChordEdit {
   t: number
@@ -42,6 +63,12 @@ interface Props {
   relations: Relation[]
   /** The Roman numeral of each chord (by its id), written under its symbol; null = not shown. */
   romans: Map<number, string> | null
+  /** The mode of a chord inside a modal area ("D Dorian"): its numeral is headed by it instead of the key. */
+  modes?: Map<number, string>
+  /** The key each chord is heard in, to head the numeral again when a mode ends. */
+  areas?: Map<number, KeyArea>
+  /** The chords the analysis has no explanation for: a quiet "?" after the numeral. */
+  unsure?: Set<number>
   /** Bars on a line; 0 = as many as fit. */
   perLine: number
   /** What covers the window at its top and bottom (the tools, the neck), in px: the cursor's line is kept between them. */
@@ -118,14 +145,41 @@ export function ScoreEditor(p: Props) {
   // How many bars on a line: as many as the page (or the composer) wants, but fewer when the chord symbols (and their
   // numerals) would run into each other: the bars widen, the piece takes more lines, nothing overlaps.
   const wantBpl = Math.max(1, Math.min(song.bars, p.perLine || Math.floor((W - leftW - 4) / Math.max(190, BT * 4.4))))
-  const romanKey = p.romans ? song.chords.map((c) => p.romans!.get(c.id) ?? '').join('|') : ''
+  // The numerals as written: headed by the key where it changes, by the mode at the start of a modal area (and by the key
+  // again when the area ends). `short` is what the fitting counts on; the long form is drawn where it has the room.
+  const numerals = useMemo(() => {
+    const out = new Map<number, { long: string; short: string }>()
+    if (!p.romans) return out
+    let prev: string | null = null
+    for (const c of [...song.chords].sort((a, b) => a.t - b.t)) {
+      const r = p.romans.get(c.id)
+      if (!r) continue
+      const mode = p.modes?.get(c.id) ?? null
+      const at = r.indexOf(': ')
+      const body = at >= 0 ? r.slice(at + 2) : r
+      if (mode) {
+        if (mode !== prev) {
+          const [tonic, ...rest] = mode.split(' ')
+          out.set(c.id, { long: `${mode}: ${body}`, short: `${tonic} ${rest.join(' ').slice(0, 3)}.: ${body}` })
+        } else out.set(c.id, { long: body, short: body })
+      } else if (prev && at < 0) {
+        const k = p.areas?.get(c.id)
+        const head = k ? keyName(k).split(' ')[0] + (k.minor ? 'm' : '') : ''
+        const t = head ? `${head}: ${body}` : body
+        out.set(c.id, { long: t, short: t })
+      } else out.set(c.id, { long: r, short: r })
+      prev = mode
+    }
+    return out
+  }, [p.romans, p.modes, p.areas, song.chords]) // eslint-disable-line react-hooks/exhaustive-deps
+  const numW = (id: number, text: string) => (text.length + (p.unsure?.has(id) ? 1.6 : 0)) * 5.7
   const bpl = useMemo(() => {
     const cs = [...song.chords]
       .sort((a, b) => a.t - b.t)
       .map((c) => {
         const r = parseChord(c.sym)
         const text = r.ok ? r.chord.symbol : c.sym
-        return { t: c.t, w: Math.max(text.length * 10.4 + 2, (p.romans?.get(c.id)?.length ?? 0) * 5.7) }
+        return { t: c.t, w: Math.max(text.length * 10.4 + 2, numerals.get(c.id) ? numW(c.id, numerals.get(c.id)!.short) : 0) }
       })
     const fits = (n: number) => {
       const bw = (W - leftW - 4) / n
@@ -143,23 +197,37 @@ export function ScoreEditor(p: Props) {
     let n = wantBpl
     while (n > 1 && !fits(n)) n--
     return n
-  }, [song.chords, romanKey, wantBpl, W, leftW, BT, song.bars]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [song.chords, numerals, p.unsure, wantBpl, W, leftW, BT, song.bars]) // eslint-disable-line react-hooks/exhaustive-deps
   const barW = (W - leftW - 4) / bpl
   const lines = Math.ceil(song.bars / bpl)
   // a piece with 1st/2nd endings gets a little more room over the staff for their brackets
   const VOLTA = song.reps?.e1?.length || song.reps?.e2?.length ? 14 : 0
   const tabTop = CH + ABOVE + VOLTA + STAFF + BELOW
-  const sysH = tabTop + (S - 1) * TABGAP + 30
-  const H = lines * sysH + 6
+  const sysB = tabTop + (S - 1) * TABGAP + 30
   const staffTop = CH + ABOVE + VOLTA
   const yB = staffTop + STAFF
   const ys = (step: number) => yB - (step - 18) * 5
-  const sysY = (bar: number) => Math.floor(bar / bpl) * sysH
   const barX = (bar: number) => leftW + (bar % bpl) * barW
   const xOf = (t: number) => {
     const bar = Math.min(song.bars - 1, Math.floor(t / BT))
     return barX(bar) + PADL + ((t - bar * BT) / BT) * (barW - PADL - PADR)
   }
+  // The marks over the chord row sit in lanes (see `marks`): a system with a second or third lane is taller by the lanes it needs,
+  // the extra room is over the chord row. `tops[li]` is where system li starts, `oyOf(li)` where its chord row starts.
+  const marks = useMemo(() => layMarks(), [p.romans, p.relations, p.modes, numerals, song.chords, song.bars, bpl, W, barW, leftW, BT]) // eslint-disable-line react-hooks/exhaustive-deps
+  const tops = useMemo(() => {
+    const t = [0]
+    for (let li = 0; li < lines; li++) t.push(t[li] + sysB + (marks.lanes[li] ?? 0) * LH)
+    return t
+  }, [marks, lines, sysB])
+  const oyOf = (li: number) => tops[li] + (marks.lanes[li] ?? 0) * LH
+  const lineAt = (y: number) => {
+    let li = 0
+    while (li < lines - 1 && y >= tops[li + 1]) li++
+    return li
+  }
+  const H = tops[lines] + 6
+  const sysY = (bar: number) => oyOf(Math.floor(bar / bpl))
   const yOfT = (t: number) => sysY(Math.min(song.bars - 1, Math.floor(t / BT)))
   const tabY = (str: number) => tabTop + (lowTop ? str : S - 1 - str) * TABGAP
 
@@ -171,12 +239,13 @@ export function ScoreEditor(p: Props) {
     // not when the page opens: only when the cursor goes to another line
     if (firstLook.current) return void (firstLook.current = false)
     if (!el) return
-    const top = el.getBoundingClientRect().top + curLine * sysH
+    const top = el.getBoundingClientRect().top + tops[curLine]
+    const sysH = tops[curLine + 1] - tops[curLine]
     const lo = p.insets.top + 8
     const hi = window.innerHeight - p.insets.bottom - 8
     if (top < lo) window.scrollBy({ top: top - lo, behavior: 'smooth' })
     else if (top + sysH > hi) window.scrollBy({ top: Math.min(top - lo, top + sysH - hi), behavior: 'smooth' })
-  }, [curLine, sysH, p.insets.bottom]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [curLine, tops, p.insets.bottom]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── what is where ──
   const groups = useMemo(() => {
@@ -287,6 +356,75 @@ export function ScoreEditor(p: Props) {
     )
   }
 
+  /** The marks over the chord row, in lanes: no two marks that meet on a system share a lane. A mark with one chord is a tag at it. */
+  function layMarks(): { items: PlacedMark[]; lanes: number[]; headSay: Map<number, string> } {
+    // lanes[li]: how many lanes of marks system li needs (0: none, the system is as it is without analysis)
+    const lanes: number[] = Array.from({ length: lines }, () => 0)
+    const headSay = new Map<number, string>()
+    if (!p.romans) return { items: [], lanes, headSay }
+    const byId = new Map(song.chords.map((c) => [c.id, c]))
+    let groups = p.relations.filter((r) => r.ids?.length)
+    // a vamp over the chords of a mode is one line: "D Dorian vamp"
+    const vampOf = new Map<Relation, Relation>()
+    for (const v of groups.filter((r) => r.kind === 'vamp')) {
+      const m = groups.find((r) => r.kind === 'modal' && !vampOf.has(r) && v.ids!.every((id) => r.ids!.includes(id)))
+      if (m) vampOf.set(m, v)
+    }
+    const gone = new Set(vampOf.values())
+    groups = groups.filter((r) => !gone.has(r))
+    const lineOf = (t: number) => Math.floor(Math.min(song.bars - 1, Math.floor(t / BT)) / bpl)
+    const lineEnd = leftW + bpl * barW - 4
+    const items: PlacedMark[] = []
+    groups.forEach((rel, key) => {
+      const ms = rel.ids!.map((id) => byId.get(id)).filter((c): c is NonNullable<typeof c> => !!c).sort((a, b) => a.t - b.t)
+      if (!ms.length) return
+      const v = vampOf.get(rel)
+      const tag = ms.length === 1
+      // a mode of one chord is already the heading of its numeral ("D Dorian: Im7"): not twice, the heading takes the sentence
+      if (tag && rel.kind === 'modal' && rel.label && p.modes?.get(ms[0].id) === rel.label && numerals.get(ms[0].id)?.long.startsWith(rel.label + ':')) {
+        headSay.set(ms[0].id, rel.say ?? RELATION_SAYS[rel.kind])
+        return
+      }
+      const text = (tag && rel.kind === 'hybrid' ? '= ' : '') + (v ? `${rel.label} ${v.label}` : (rel.label ?? RELATION_SAYS[rel.kind].split(':')[0]))
+      const say = v ? `${rel.say} ${v.say}` : (rel.say ?? RELATION_SAYS[rel.kind])
+      const lw = text.length * 5.7 + (tag ? 12 : 4)
+      const first = ms[0]
+      const fl = lineOf(first.t)
+      let lx = Math.min(tag ? xOf(first.t) - 9 : xOf(first.t) + 2, W - 2 - lw)
+      const segs: PlacedMark['segs'] = []
+      if (tag) segs.push({ line: fl, x0: lx, x1: lx + lw })
+      else {
+        const byLine = new Map<number, typeof ms>()
+        ms.forEach((m) => byLine.set(lineOf(m.t), [...(byLine.get(lineOf(m.t)) ?? []), m]))
+        byLine.forEach((arr, line) => {
+          const last = arr[arr.length - 1]
+          const more = ms[ms.indexOf(last) + 1]
+          const x0 = line === fl ? xOf(first.t) - 4 : leftW + 2
+          let x1 = more ? lineEnd : xOf(last.t) - 4
+          if (line === fl) x1 = Math.max(x1, lx + lw + 2)
+          segs.push({ line, x0: line === fl ? Math.min(x0, lx - 2) : x0, x1 })
+        })
+      }
+      lx = Math.max(lx, 2)
+      items.push({ key, rel, ms, text, say, tag, lane: 0, segs, lx, lw, head: HEADED.has(rel.kind) })
+    })
+    // greedy by where a mark starts: the fewest lanes there can be
+    const busy: Map<number, [number, number][]>[] = []
+    const order = [...items].sort((a, b) => a.ms[0].t - b.ms[0].t || b.ms.length - a.ms.length)
+    for (const it of order) {
+      let k = 0
+      const clash = (lane: number) => it.segs.some((sg) => busy[lane]?.get(sg.line)?.some(([a, b]) => sg.x0 < b + 3 && sg.x1 > a - 3))
+      while (clash(k)) k++
+      it.lane = k
+      busy[k] ??= new Map()
+      it.segs.forEach((sg) => {
+        busy[k]!.set(sg.line, [...(busy[k]!.get(sg.line) ?? []), [sg.x0, sg.x1]])
+        lanes[sg.line] = Math.max(lanes[sg.line], k + 1)
+      })
+    }
+    return { items, lanes, headSay }
+  }
+
   const lent = useMemo(() => (p.romans ? borrowings(song) : new Map<number, string>()), [song.chords, song.key, !!p.romans]) // eslint-disable-line react-hooks/exhaustive-deps
   // the chord row: a symbol never runs into the next one. Each has the room up to the next symbol of its line (or the
   // line's end); one that is wider than its room is drawn narrower, at its own beat.
@@ -311,8 +449,8 @@ export function ScoreEditor(p: Props) {
     const r = wrap.current!.getBoundingClientRect()
     const x = e.clientX - r.left
     const y = e.clientY - r.top
-    const li = Math.max(0, Math.min(lines - 1, Math.floor(y / sysH)))
-    const yy = y - li * sysH
+    const li = lineAt(y)
+    const yy = y - oyOf(li)
     const col = Math.max(0, Math.min(bpl - 1, Math.floor((x - leftW) / barW)))
     const bar = Math.min(song.bars - 1, li * bpl + col)
     const frac = (x - barX(bar) - PADL) / (barW - PADL - PADR)
@@ -343,8 +481,8 @@ export function ScoreEditor(p: Props) {
     // Not with the pencil: then the page is only for writing notes, and a click up there writes a high note.
     if (!p.writing) {
       const r = wrap.current!.getBoundingClientRect()
-      const li = Math.floor((e.clientY - r.top) / sysH)
-      const yy = e.clientY - r.top - li * sysH
+      const li = lineAt(e.clientY - r.top)
+      const yy = e.clientY - r.top - oyOf(li)
       const col = Math.floor((e.clientX - r.left - leftW) / barW)
       const bar = li * bpl + col
       const onNumbers = yy >= staffTop - 24 && yy <= staffTop - 1
@@ -361,7 +499,7 @@ export function ScoreEditor(p: Props) {
     if (!h) {
       const r = wrap.current!.getBoundingClientRect()
       const x = e.clientX - r.left
-      const li = Math.max(0, Math.min(lines - 1, Math.floor((e.clientY - r.top) / sysH)))
+      const li = lineAt(e.clientY - r.top)
       const bar = Math.min(song.bars - 1, li * bpl + Math.max(0, Math.min(bpl - 1, Math.floor((x - leftW) / barW))))
       const frac = (x - barX(bar) - PADL) / (barW - PADL - PADR)
       p.onCursor(bar * BT + Math.max(0, Math.min(BT - 3, Math.round((frac * BT) / 3) * 3)))
@@ -458,7 +596,7 @@ export function ScoreEditor(p: Props) {
       <svg className={`score ${s.score}`} width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${song.title}: ${song.bars} bars in ${song.ts[0]}/${song.ts[1]}`}>
         {/* the systems */}
         {Array.from({ length: lines }, (_, li) => {
-          const oy = li * sysH
+          const oy = oyOf(li)
           const xEnd = leftW + Math.min(bpl, song.bars - li * bpl) * barW
           const fy = oy + staffTop + 10
           return (
@@ -589,7 +727,7 @@ export function ScoreEditor(p: Props) {
         )}
 
         {/* the cursor: where the neck below is looking */}
-        <rect className={`${s.cursor} ${p.playing ? s.cursorPlay : ''}`} x={xOf(cursor) - 11} y={sysY(cursorBar) + 6} width={22} height={sysH - 14} rx={8} />
+        <rect className={`${s.cursor} ${p.playing ? s.cursorPlay : ''}`} x={xOf(cursor) - 11} y={sysY(cursorBar) + 6} width={22} height={sysB - 14} rx={8} />
 
         {/* chord symbols */}
         {song.chords
@@ -609,14 +747,21 @@ export function ScoreEditor(p: Props) {
           )
         })}
         {p.romans &&
-          song.chords.map((c) =>
-            p.romans!.get(c.id) && !(edit && edit.t === c.t) ? (
-              <text key={'r' + c.id} className={s.roman} x={xOf(c.t) - 6} y={yOfT(c.t) + CH + 9} {...(p.romans!.get(c.id)!.length * 5.6 > (lane.get(c.id)?.room ?? 999) ? { textLength: lane.get(c.id)!.room, lengthAdjust: 'spacingAndGlyphs' as const } : {})}>
-                {lent.has(c.id) && <title>{lent.get(c.id)}</title>}
-                {p.romans!.get(c.id)}
+          song.chords.map((c) => {
+            const N = numerals.get(c.id)
+            if (!N || (edit && edit.t === c.t)) return null
+            const room = lane.get(c.id)?.room ?? 999
+            const unsure = !!p.unsure?.has(c.id)
+            const txt = numW(c.id, N.long) <= room ? N.long : N.short
+            const note = lent.get(c.id)
+            return (
+              <text key={'r' + c.id} className={s.roman} x={xOf(c.t) - 6} y={yOfT(c.t) + CH + 9} {...(numW(c.id, txt) > room ? { textLength: room, lengthAdjust: 'spacingAndGlyphs' as const } : {})}>
+                {(note || unsure || marks.headSay.has(c.id)) && <title>{[marks.headSay.get(c.id), note, unsure ? UNSURE : ''].filter(Boolean).join(' · ')}</title>}
+                {txt}
+                {unsure && <tspan className={s.unsure}> ?</tspan>}
               </text>
-            ) : null,
-          )}
+            )
+          })}
         {/* the analysis: a bracket under a ii and its V, an arrow from a dominant to where it resolves (dashed for a tritone substitute) */}
         {p.romans && (
           <g className={s.rel} pointerEvents="none">
@@ -625,34 +770,46 @@ export function ScoreEditor(p: Props) {
                 <path d="M0 0.5 L8 4 L0 7.5 z" />
               </marker>
             </defs>
-            {p.relations.map((rel, i) => {
-              if (rel.ids) {
-                // a line over the chord row, from the first chord of the chain to the last, with a tick at every chord
-                const ms = (rel.ids ?? []).map((id) => song.chords.find((c) => c.id === id)).filter((c): c is NonNullable<typeof c> => !!c)
-                if (ms.length < 3) return null
-                const lineEnd = leftW + bpl * barW - 4
-                const segs: string[] = []
-                ms.forEach((m, j) => {
-                  const y = yOfT(m.t) + (rel.kind === 'cycle' ? 3 : 1)
-                  const x = xOf(m.t) - 4
-                  segs.push(`M${x} ${y + 5} v-5`)
-                  const nx = ms[j + 1]
-                  if (!nx) return
-                  if (yOfT(nx.t) === yOfT(m.t)) segs.push(`M${x} ${y} H${xOf(nx.t) - 4}`)
-                  else segs.push(`M${x} ${y} H${lineEnd}`, `M${leftW + 2} ${yOfT(nx.t) + 3} H${xOf(nx.t) - 4}`)
-                })
-                const end = ms[ms.length - 1]
+            {marks.items.map((m) => {
+              const lineEnd = leftW + bpl * barW - 4
+              // the line of lane k lies 4 px above the lane's floor; a label sits on it, a tag fills the lane
+              const ly = (t: number) => yOfT(t) - 3 - m.lane * LH
+              const first = m.ms[0]
+              const end = m.ms[m.ms.length - 1]
+              if (m.tag)
                 return (
-                  <g key={i} className={s.relCycle}>
-                    <title>{`${rel.say ?? RELATION_SAYS[rel.kind]} (${ms.length} chords)`}</title>
-                    <path d={segs.join(' ')} />
-                    <text x={xOf(ms[0].t) + 2} y={yOfT(ms[0].t) + 6}>
-                      {rel.label ?? '5ths'}
+                  <g key={'m' + m.key} className={s.relTag} pointerEvents="all">
+                    <title>{m.say}</title>
+                    <rect x={m.lx} y={ly(first.t) - 13} width={m.lw} height={15} rx={7.5} />
+                    <text x={m.lx + m.lw / 2} y={ly(first.t) - 2} textAnchor="middle">
+                      {m.text}
                     </text>
-                    <path className={s.relCycleHead} d={`M${xOf(end.t) - 8} ${yOfT(end.t) + 5.5} l4 5 l4 -5 z`} />
                   </g>
                 )
-              }
+              // a line over the chord row, from the first chord to the last, with a tick at every chord
+              const segs: string[] = []
+              m.ms.forEach((c, j) => {
+                const y = ly(c.t)
+                const x = xOf(c.t) - 4
+                segs.push(`M${x} ${y + 4} v-4`)
+                const nx = m.ms[j + 1]
+                if (!nx) return
+                if (yOfT(nx.t) === yOfT(c.t)) segs.push(`M${x} ${y} H${xOf(nx.t) - 4}`)
+                else segs.push(`M${x} ${y} H${lineEnd}`, `M${leftW + 2} ${ly(nx.t)} H${xOf(nx.t) - 4}`)
+              })
+              return (
+                <g key={'m' + m.key} className={`${s.relCycle} ${m.rel.kind === 'modal' || m.rel.kind === 'vamp' ? s.relModal : ''}`}>
+                  <title>{`${m.say} (${m.ms.length} chords)`}</title>
+                  <path d={segs.join(' ')} pointerEvents="stroke" />
+                  <text x={m.lx} y={ly(first.t) - 3} pointerEvents="all">
+                    {m.text}
+                  </text>
+                  {m.head && <path className={s.relCycleHead} d={`M${xOf(end.t) - 8} ${ly(end.t) + 0.5} l4 4.5 l4 -4.5 z`} />}
+                </g>
+              )
+            })}
+            {p.relations.map((rel, i) => {
+              if (rel.ids) return null
               const a = song.chords.find((c) => c.id === rel.from)
               const b = song.chords.find((c) => c.id === rel.to)
               if (!a || !b) return null

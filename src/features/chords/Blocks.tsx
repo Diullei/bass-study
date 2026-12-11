@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import { Fretboard, type FretBand, type FretDot } from '../../notation/Fretboard'
+import { FretInlays } from '../../notation/FretInlays'
 import { FretRef } from '../../notation/FretRef'
 import { BeatGrid, Button, FactList, Field, FieldGrid, Segmented, Select, StickyNote, cx } from '../../ui'
 import { fingerings, fretX, handReach, reachAt, tipX } from '../../theory/fingering'
@@ -440,12 +441,7 @@ function HandSpanBlock() {
             </text>
           </g>
         ))}
-        {[3, 5, 7, 9, 15, 17, 19].map((n) => (
-          <circle key={n} className={s.spanInlay} cx={X((fretX(n) + fretX(n - 1)) / 2)} cy={top / 2 + 2} r={3} />
-        ))}
-        {[-5, 5].map((d) => (
-          <circle key={d} className={s.spanInlay} cx={X((fretX(12) + fretX(11)) / 2)} cy={top / 2 + 2 + d} r={3} />
-        ))}
+        <FretInlays frets={Array.from({ length: 20 }, (_, i) => i + 1)} x={(n) => X((fretX(n) + fretX(n - 1)) / 2)} cy={top / 2 + 2} gap={5} r={3} opacity={0.55} />
         {rows.map((r, i) => {
           const y = top + 24 + i * rowH
           const end = Math.min(END, r.x + reach)

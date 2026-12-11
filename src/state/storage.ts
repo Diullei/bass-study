@@ -49,6 +49,9 @@ export const KEYS = {
   metroTab: 'bm2.metroTab',
   intervals: 'bs.intervals',
   intervalsPos: 'bs.intervals.pos',
+  /** The "Name a chord" widget: open, collapsed, the notes on its neck and how the dots are labelled; and where it was left. */
+  namer: 'bs.namer',
+  namerPos: 'bs.namer.pos',
   /** The left-handed view of every neck, for the whole notebook. */
   lefty: 'bs.lefty',
   /** The lowest string on top of every neck (as the player looks down at the bass), instead of the highest (as in tab). */

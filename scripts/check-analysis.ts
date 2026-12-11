@@ -2,13 +2,15 @@
  * Checks the harmonic analysis (harmony.ts) against the corpus (src/features/fit/compose/corpus).
  * Run it with `npm run check:analysis` (see scripts/check-analysis.mjs, which bundles this file).
  * Flags: --all  --id <id>  --concept <text>  --json  --failing-ids (only the ids of the failing non-future cases, one a line)
+ *   --dump  every case: one line a chord `id | index | symbol | numeral | key`, one line a mark `id | kind:first-last | label`,
+ *           one a borrowing `id | borrow:index | text` (diff two dumps to see what a change of the analysis did to the corpus)
  */
-import { borrowings, keyName, localKeys, relations, romans } from '../src/features/fit/compose/harmony'
+import { borrowings, keyName, localKeys, modes, relations, romans, unsureChords } from '../src/features/fit/compose/harmony'
 import { cleanSong, KEY_NAMES, type Song } from '../src/features/fit/compose/song'
 import { parseChord } from '../src/theory/chordParse'
 import type { Case } from '../src/features/fit/compose/corpus/types'
 
-const KINDS = ['resolve', 'sub', 'iiV', 'iiSub', 'backdoor', 'deceptive', 'dim', 'plagal', 'cycle', 'pedal', 'cliche', 'thirds']
+const KINDS = ['resolve', 'sub', 'iiV', 'iiSub', 'backdoor', 'deceptive', 'dim', 'plagal', 'cycle', 'pedal', 'cliche', 'thirds', 'vamp', 'modal', 'parallel', 'hybrid', 'bassline', 'approach', 'planing', 'subchain', 'sideslip', 'mediant', 'turnaround', 'cadence']
 
 interface Result {
   id: string
@@ -44,6 +46,8 @@ function validate(c: Case): string[] {
   if (c.beats && c.beats.some((b) => !(b >= 0))) e.push('beats must be numbers from 0')
   if (c.beats && c.beats.some((b, i) => i > 0 && b <= c.beats![i - 1])) e.push('beats must be strictly increasing')
   if (c.romans && c.romans.length !== n) e.push(`romans has ${c.romans.length} entries, chords ${n}`)
+  if (c.modes && c.modes.length !== n) e.push(`modes has ${c.modes.length} entries, chords ${n}`)
+  for (const u of c.unsure ?? []) if (!Number.isInteger(u) || u < 0 || u >= n) e.push(`unsure index ${u} out of range`)
   if (c.keys && c.keys.length !== n) e.push(`keys has ${c.keys.length} entries, chords ${n}`)
   for (const m of [...(c.marks ?? []), ...(c.noMarks ?? [])]) {
     if (KINDS.includes(m)) continue
@@ -114,6 +118,18 @@ function check(c: Case): Result {
     const got = k ? keyName(k) : '(none)'
     if (!alts(want).some((w) => normKey(w) === normKey(got))) res.problems.push(`key[${i}] ${c.chords[i]}: expected ${normKey(want)}, got ${normKey(got)}`)
   })
+  const md = modes(song)
+  c.modes?.forEach((want, i) => {
+    if (want == null) return
+    const got = md.get(ids[i]) ?? '(none)'
+    if (!alts(want).some((w) => normKey(w) === normKey(got))) res.problems.push(`mode[${i}] ${c.chords[i]}: expected ${normKey(want)}, got ${normKey(got)}`)
+  })
+  if (c.unsure) {
+    const un = unsureChords(song)
+    const got = ids.map((id, i) => (un.has(id) ? i : -1)).filter((i) => i >= 0)
+    const want = [...new Set(c.unsure)].sort((x, y) => x - y)
+    if (got.join() !== want.join()) res.problems.push(`unsure: expected [${want.join(',')}], got [${got.join(',')}]`)
+  }
   const marks = marksOf(song, ids)
   const has = (m: string) => {
     if (KINDS.includes(m)) return marks.some((x) => x.kind === m)
@@ -133,6 +149,29 @@ function check(c: Case): Result {
   return res
 }
 
+/** The whole analysis of a case as stable one-line records, for diffing. */
+function dumpLines(c: Case): string[] {
+  const b = build(c)
+  if (!b) return [`${c.id} | could not build`]
+  const { song, ids } = b
+  const rm = romans(song)
+  const lk = localKeys(song)
+  const bor = borrowings(song)
+  const L: string[] = []
+  ids.forEach((id, i) => {
+    const k = lk.get(id)
+    L.push(`${c.id} | ${i} | ${c.chords[i]} | ${rm.get(id) ?? '-'} | ${k ? keyName(k) : '-'}`)
+  })
+  const marks = marksOf(song, ids)
+  relations(song).forEach((r, j) => L.push(`${c.id} | ${r.kind}:${marks[j].a}-${marks[j].b} | ${r.label ?? ''}`))
+  ids.forEach((id, i) => bor.has(id) && L.push(`${c.id} | borrow:${i} | ${bor.get(id)}`))
+  const md = modes(song)
+  ids.forEach((id, i) => md.has(id) && L.push(`${c.id} | mode:${i} | ${md.get(id)}`))
+  const un = unsureChords(song)
+  ids.forEach((id, i) => un.has(id) && L.push(`${c.id} | unsure:${i} | ${c.chords[i]}`))
+  return L
+}
+
 function dump(c: Case): string {
   const b = build(c)
   if (!b) return 'could not build the song'
@@ -149,6 +188,10 @@ function dump(c: Case): string {
   const marks = marksOf(song, ids)
   if (!marks.length) L.push('  (none)')
   relations(song).forEach((r, j) => L.push(`  ${r.kind}:${marks[j].a}-${marks[j].b}${r.label ? '  ' + r.label : ''}${r.say ? '  ' + r.say : ''}`))
+  const md0 = modes(song)
+  if (md0.size) L.splice(2, 0, `modes: ${ids.map((id) => md0.get(id) ?? '-').join(' | ')}`)
+  const un0 = unsureChords(song)
+  if (un0.size) L.splice(2, 0, `unsure: ${ids.map((id, i) => (un0.has(id) ? c.chords[i] : '')).filter(Boolean).join(' ')}`)
   L.push('borrowings:')
   if (!bor.size) L.push('  (none)')
   ids.forEach((id, i) => bor.has(id) && L.push(`  [${i}] ${c.chords[i]}: ${bor.get(id)}`))
@@ -161,6 +204,10 @@ export function main(groups: { name: string; cases: Case[] }[], argv: string[]):
   const arg = (f: string) => {
     const i = argv.indexOf(f)
     return i >= 0 ? argv[i + 1] : undefined
+  }
+  if (flag('--dump')) {
+    for (const c of corpus) for (const l of dumpLines(c)) console.log(l)
+    return 0
   }
   const id = arg('--id')
   const concept = arg('--concept')?.toLowerCase()

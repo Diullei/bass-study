@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react'
 import { parseChord } from '../../../theory/chordParse'
+import { nameChord } from '../../../theory/chordName'
 import { Button, Checkbox } from '../../../ui'
-import { applyBridge, applyRewrite, bridges, improvOver, insertProgression, LINE_STYLES, PROGRESSIONS, readPassage, REHARMS, reharmonize, resolution, rewrites, writeLine, type LineStyle, type Progression, borrowings, localKeys } from './harmony'
+import { applyBridge, applyRewrite, bridges, improvOver, insertProgression, LINE_STYLES, PROGRESSIONS, readPassage, REHARMS, reharmonize, resolution, rewrites, writeLine, type LineStyle, type Progression, borrowings, localKeys, modes, relations, unsureChords, RELATION_SAYS } from './harmony'
 import { KEYS, load, store } from '../../../state/storage'
 import { DEFAULT_SOLO, SOLO_STYLES, varyMelody, writeSolo, type SoloOpts } from './improv'
-import { barTicks, beatTicks, copyBars, emptyBars, insertBars, removeBars, type Song } from './song'
+import { barTicks, beatTicks, copyBars, emptyBars, insertBars, midiOfS, removeBars, type Song } from './song'
 import { chordIdeas, harmonize, melodyFit, substitutes, type Fit } from './suggest'
 import s from './Compose.module.css'
 
@@ -59,8 +60,36 @@ export function ChordCard({ song, ids, romans, voicing, commit, setChord, hearCh
   const ideas = useMemo(() => (one ? chordIdeas({ ...song, chords: song.chords.filter((c) => c.id !== one.id) }, one.t, until, 7).filter((x) => show(x.sym) !== show(one.sym)) : []), [song, one, until])
   const subs = useMemo(() => (one ? substitutes(song, one.sym, one.t, until, next?.sym ?? null) : { family: '', groups: [] }), [song, one, until, next])
   const hasMelody = one ? song.notes.some((n) => n.t < until && n.t + n.d > one.t) : false
-  const improv = useMemo(() => (one ? improvOver(song, one.sym, next?.sym ?? null, localKeys(song).get(one.id)) : null), [song, one, next])
+  const improv = useMemo(() => (one ? improvOver(song, one.sym, next?.sym ?? null, localKeys(song).get(one.id), one.id) : null), [song, one, next])
   const lent = useMemo(() => (one ? (borrowings(song).get(one.id) ?? '') : ''), [song, one])
+  // what the analysis says of this chord: the marks it is in, its mode, whether it has no explanation
+  const about = useMemo(() => {
+    if (!one) return { mode: '', marks: [] as { key: string; head: string; say: string }[], unsure: false }
+    const mode = modes(song).get(one.id) ?? ''
+    const marks = relations(song)
+      .filter((r) => (r.ids ? r.ids.includes(one.id) : r.from === one.id || r.to === one.id))
+      .map((r, i) => ({ r, i }))
+      .filter(({ r }) => r.kind !== 'modal')
+      .map(({ r, i }) => ({
+        key: `${r.kind}${i}`,
+        head: r.kind === 'hybrid' ? `read as ${r.label}` : r.kind === 'vamp' ? 'vamp' : 'part of',
+        say: r.say ?? RELATION_SAYS[r.kind],
+      }))
+    const modal = relations(song).find((r) => r.kind === 'modal' && r.ids?.includes(one.id))
+    const say = modal?.say ?? 'every chord takes the notes of the mode'
+    return { mode: mode ? (say.startsWith(mode) ? say : `${mode}: ${say}`) : '', marks, unsure: unsureChords(song).has(one.id) }
+  }, [song, one])
+  // what the notes written together at this chord say, read with the key and the chords around: shown only where it is another chord than the chart's
+  // (another bass, other tones): Am11/G where the chart says Am11
+  const asWritten = useMemo(() => {
+    if (!one) return ''
+    const here = song.notes.filter((n) => n.t === one.t)
+    if (here.length < 2) return ''
+    const i = sorted.indexOf(one)
+    const read = nameChord(here.map(midiOfS), 1, { key: song.key, prev: sorted[i - 1]?.sym ?? null, next: sorted[i + 1]?.sym ?? null, expect: one.sym })[0]
+    const chart = parseChord(one.sym)
+    return read && (!chart.ok || chart.chord.symbol !== read.chord.symbol) ? read.symbol : ''
+  }, [song.notes, song.key, sorted, one])
   const pair = chosen.length === 2 && !sorted.some((c) => c.t > chosen[0].t && c.t < chosen[1].t) ? chosen : null
   if (!chosen.length) return null
   const place = (c: { t: number }) => `bar ${Math.floor(c.t / BT) + 1}${c.t % BT ? `, beat ${Math.floor((c.t % BT) / beatTicks(song)) + 1}` : ''}`
@@ -142,6 +171,11 @@ export function ChordCard({ song, ids, romans, voicing, commit, setChord, hearCh
               <i>played here</i> {voicing}
             </p>
           )}
+          {asWritten && (
+            <p className={s.cardLine}>
+              <i>as written</i> {asWritten}
+            </p>
+          )}
           {next && (
             <p className={s.cardLine}>
               <i>into {show(next.sym)}</i> {resolution(one.sym, next.sym).slice(0, 4).join(' · ')}
@@ -150,6 +184,21 @@ export function ChordCard({ song, ids, romans, voicing, commit, setChord, hearCh
           {improv?.scale && (
             <p className={s.cardLine}>
               <i>to improvise</i> {improv.scale.title}; aim at {improv.guides.join(' and ') || 'the root'}; {improv.pents[0]}
+            </p>
+          )}
+          {about.mode && (
+            <p className={s.cardLine}>
+              <i>its mode</i> {about.mode}
+            </p>
+          )}
+          {about.marks.map((m) => (
+            <p key={m.key} className={s.cardLine}>
+              <i>{m.head}</i> {m.say}
+            </p>
+          ))}
+          {about.unsure && (
+            <p className={s.cardLine}>
+              <i>?</i> The analysis has no explanation for this chord here: check it yourself.
             </p>
           )}
           {lent && (

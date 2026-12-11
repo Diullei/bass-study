@@ -19,6 +19,10 @@ export interface Case {
    * The numeral of each chord, in this notation (null = not checked):
    *   degree in upper case always, then the chord's own quality as in its symbol: Imaj7 IIm7 V7 VIm7 IIm7♭5 ♭VImaj7 Im6
    *   accidentals ♭ ♯ before the degree: ♭II ♭III ♯IV ♭VI ♭VII
+   *   a hybrid chord (a triad or seventh over a bass that is not one of its tones: B♭/C, A♭/G, Gmaj7/A, E♭/C, D/C, G/F) is the chord of
+   *            its bass, written as the degree of the bass plus the quality it is read as: B♭/C = V9sus4, A♭/G = V7sus♭9,
+   *            Gmaj7/A = V13sus4, E♭/C = IIm7 (in B♭), D/C = V13♯11 (when it falls a fifth), G/F = Imaj13♯11 (see HYBRIDS in harmonyModern.ts)
+   *   inside a mode (see `modes`) a chord is its plain degree of the mode's tonic: Dm7 G7 in D Dorian = Im7 IV7, Em7 Fmaj7 in E Phrygian = Im7 ♭IImaj7
    *   V7/x     a dominant resolving down a fifth to x, x = the target's degree, plus m when it is minor: V7/IIm V7/IV V7/VIm
    *   subV7/x  a dominant resolving down a half step: subV7 (to the tonic) subV7/IIm subV7/IV
    *   II…/x    the related ii of a secondary dominant, or a back-cycled ii: IIm7/IIm IIm7♭5/V
@@ -41,11 +45,23 @@ export interface Case {
    *   cycle:0-4    chain of falling fifths (4 chords or more)
    *   pedal:0-3    chords over one bass note            cliche:0-3  line cliché
    *   thirds:0-4   key centres a third apart
+   * Modern marks (group marks; may cover one chord or two):
+   *   vamp:0-3     a loop of 1–4 chords played twice or more with no dominant resolving out of it
+   *   modal:0-3    a mode (see `modes`); no iiV / resolve / cycle is drawn inside it
+   *   parallel:0-3 three or more dominants moving by a constant step that resolves nothing
+   *   hybrid:0-0   a triad or seventh over a bass that is not one of its tones (one mark, one chord)
    * In `noMarks` a bare kind ("resolve", "cycle") means no mark of that kind anywhere in the case; "kind:a-b" means that one.
    * Only the marks listed are checked to be there; `noMarks` lists marks that must NOT be there.
    */
   marks?: string[]
   noMarks?: string[]
+  /**
+   * The mode heard at each chord, "D Dorian", "G Mixolydian", "F Lydian", "E Phrygian", "A Aeolian" (flats as ♭ or b); null = not
+   * checked. Several accepted readings separated by " | ". A chord outside a modal passage has none: write "(none)" to check that.
+   */
+  modes?: (string | null)[]
+  /** The indexes of the chords the tool must flag as "no function found" (a "?" in the composer). Checked exactly when given. */
+  unsure?: number[]
   /** The indexes of the chords that are modal interchange (borrowed). Checked exactly when given. */
   borrowed?: number[]
   /** Indexes that may or may not be reported as borrowed: left out of the `borrowed` comparison. */

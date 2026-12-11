@@ -3,9 +3,9 @@ import type { ChordName } from '../../theory/chordName'
 import type { Fingering } from '../../theory/fingering'
 import { fingeringWords } from '../../theory/fingering'
 import { INST } from '../../theory/instrument'
-import { nm } from '../../theory/notes'
 import { penOf } from '../chords/render'
 import { IV_NAME, pitchName } from '../chords/voicing'
+import { noteTones } from './useNaming'
 import s from './Fit.module.css'
 
 export interface PlacedNote {
@@ -95,17 +95,12 @@ export function NameAnswer({ notes, names, pick, onPick, onFit, fingering }: { n
             <span className={s.nameSym}>{n.symbol}</span>
             <span className={s.nameQ}>{n.chord.name}</span>
             <span className={s.nameDegs}>
-              {sorted.map((x) => {
-                const k = notes.indexOf(x)
-                const d = n.degrees[k]
-                const t = n.chord.tones.find((tt) => tt.pc === x.midi % 12) ?? (n.chord.bass?.pc === x.midi % 12 ? n.chord.bass : null)
-                return (
-                  <span key={k} className={s.nameDeg} title={pitchName(x.midi)}>
-                    <i>{t ? nm(t.note) : pitchName(x.midi).replace(/-?\d+$/, '')}</i>
-                    <b className={`${s.deg} ${degClass(d)}`}>{d}</b>
-                  </span>
-                )
-              })}
+              {noteTones(notes, n).map((x) => (
+                <span key={x.k} className={s.nameDeg} title={pitchName(x.midi)}>
+                  <i>{x.note}</i>
+                  <b className={`${s.deg} ${degClass(x.degree)}`}>{x.degree}</b>
+                </span>
+              ))}
             </span>
             <span className={s.nameTags}>{n.tags.join(' · ')}</span>
           </button>

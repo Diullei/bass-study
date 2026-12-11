@@ -1,5 +1,5 @@
 import { createPortal } from 'react-dom'
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router'
 import { useHandSize, useLefty, useLowTop, useShowFingers } from '../../../state/prefs'
 import { KEYS, load, store } from '../../../state/storage'
@@ -10,7 +10,7 @@ import { LET, mod, nm } from '../../../theory/notes'
 import { Button, Checkbox, Segmented } from '../../../ui'
 import { penOf } from '../../chords/render'
 import { useClip, type Bar } from '../../chords/sound'
-import { improvOver, relations, romans, localKeys } from './harmony'
+import { improvOver, relations, romans, localKeys, modes, unsureChords, type Relation } from './harmony'
 import { BarCard, ChordCard, HarmonyMenu } from './HarmonyPanel'
 import { fitChord, NECK_FRETS } from '../fit'
 import { HandNeck, type NeckArrow, type NeckDot } from '../HandNeck'
@@ -32,6 +32,40 @@ type Band = 'none' | 'swing' | 'bossa'
 const COMP: Record<Exclude<Band, 'none'>, number[][]> = { swing: [[0, 1.5]], bossa: [[0, 1.5, 3], [1, 2.5]] }
 
 /** A small drawn note, for the length buttons. */
+type AnalysisLevel = 'off' | 'numerals' | 'full'
+const LEVELS: { value: AnalysisLevel; label: string }[] = [
+  { value: 'off', label: 'off' },
+  { value: 'numerals', label: 'numerals' },
+  { value: 'full', label: 'full' },
+]
+
+/** The legend under the score: only the kinds of mark that this piece has, each as its small drawing and two or three words. */
+function legendOf(rels: Relation[], unsure: boolean): { id: string; say: string; draw: ReactNode; text: string }[] {
+  const has = (...k: Relation['kind'][]) => rels.some((r) => k.includes(r.kind))
+  const one = (r: Relation) => r.ids?.length === 1
+  const svg = (cls: string, d: string, fill?: string) => (
+    <svg className={`${s.legendMark} ${cls}`} viewBox="0 0 30 12" aria-hidden>
+      <path d={d} />
+      {fill && <path d={fill} className={s.legendFill} />}
+    </svg>
+  )
+  const curve = 'M2 3 Q15 14 27 4'
+  const line = 'M3 3 H27 M3 3 v6 M15 3 v6 M27 3 v6'
+  const out: { id: string; say: string; draw: ReactNode; text: string }[] = []
+  const add = (id: string, say: string, draw: ReactNode, text: string) => out.push({ id, say, draw, text })
+  if (has('iiV', 'iiSub')) add('iiV', 'ii – V', svg('', 'M2 2 v6 H28 v-6'), 'ii–V')
+  if (has('resolve')) add('res', 'the dominant resolves down a fifth', svg('', curve, 'M27 4 l-6 0.5 l3.5 4 z'), 'V resolves')
+  if (has('sub')) add('sub', 'a tritone substitute resolves down a half step', svg(s.legendDash, curve), 'tritone sub')
+  if (has('backdoor', 'deceptive', 'dim', 'plagal')) add('soft', 'backdoor, deceptive, passing diminished, minor plagal', svg(s.legendDot, curve), 'soft moves')
+  if (has('cycle', 'thirds', 'subchain', 'sideslip', 'turnaround', 'cadence')) add('chain', 'a chain of falling fifths, key centres a third apart, a chain of substitutes, a side-slip, a named turnaround or cadence', svg('', line, 'M23 8 l4 4 l4 -4 z'), 'chains, turnarounds')
+  if (has('approach', 'mediant')) add('app', 'an approach chord, a chromatic mediant', svg('', 'M3 3 H27 M3 3 v6 M27 3 v6', 'M23 8 l4 4 l4 -4 z'), 'approach, mediant')
+  if (rels.some((r) => (r.kind === 'modal' || r.kind === 'vamp') && !one(r))) add('mode', 'a mode, a vamp (a loop of chords)', svg(s.legendDash, line), 'mode, vamp')
+  if (has('pedal', 'cliche', 'bassline', 'planing', 'parallel')) add('lines', 'a pedal point, a line cliché, a walking bass line, constant structure, parallel dominants', svg('', line), 'pedal, line, planing')
+  if (rels.some((r) => r.kind === 'hybrid' || (r.kind === 'modal' && one(r)))) add('tag', 'a tag on one chord: what it is read as, or its mode', <span className={s.legendTag}>= C9</span>, 'one-chord tag')
+  if (unsure) add('unsure', 'a chord the analysis has no explanation for: check it yourself', <span className={s.legendQ}>?</span>, 'unexplained')
+  return out
+}
+
 function DurIcon({ base, rest }: { base: number; rest?: boolean }) {
   if (rest)
     return (
@@ -122,7 +156,12 @@ export function Composer() {
   const [writing, setWriting] = useState(false)
   // the rest tool: with the pencil, a click writes a silence instead of a note
   const [restMode, setRestMode] = useState(false)
-  const [analysis, setAnalysis] = useState<boolean>(() => load<boolean>(KEYS.composeOpts + '.analysis', true))
+  // how much of the analysis the page shows: nothing, the numerals only, or numerals with the marks. Older versions stored a boolean.
+  const [level, setLevel] = useState<AnalysisLevel>(() => {
+    const v = load<boolean | string>(KEYS.composeOpts + '.analysis', 'full')
+    return v === true || v === 'full' ? 'full' : v === 'numerals' ? 'numerals' : 'off'
+  })
+  const analysis = level !== 'off'
   const [setupOpen, setSetupOpen] = useState(false)
   const [keysOpen, setKeysOpen] = useState(false)
   const dockRef = useRef<HTMLElement>(null)
@@ -200,7 +239,7 @@ export function Composer() {
   useEffect(() => store(KEYS.composeOpts + '.perLine', perLine), [perLine])
   useEffect(() => store(KEYS.composeOpts + '.dock', dockOpen), [dockOpen])
   useEffect(() => store(KEYS.composeOpts + '.band', band), [band])
-  useEffect(() => store(KEYS.composeOpts + '.analysis', analysis), [analysis])
+  useEffect(() => store(KEYS.composeOpts + '.analysis', level), [level])
   useEffect(() => store(KEYS.composeOpts + '.neck', tones), [tones])
   // how much of the window the tools (top) and the neck (bottom) cover: the page leaves that room, the cursor's line stays between
   useEffect(() => {
@@ -723,7 +762,7 @@ export function Composer() {
   const areas = useMemo(() => localKeys(song), [song.chords, song.key]) // eslint-disable-line react-hooks/exhaustive-deps
   const chordNow = useMemo(() => [...song.chords].reverse().find((c) => c.t <= cursor) ?? null, [song.chords, cursor])
   const areaNow = chordNow ? (areas.get(chordNow.id) ?? null) : null
-  const improv = useMemo(() => (step?.under ? improvOver(song, step.under, nextSym, areaNow) : null), [song.key, step?.under, nextSym, areaNow?.tonic, areaNow?.minor]) // eslint-disable-line react-hooks/exhaustive-deps
+  const improv = useMemo(() => (step?.under ? improvOver(song, step.under, nextSym, areaNow, chordNow?.id) : null), [song.key, song.chords, step?.under, nextSym, areaNow?.tonic, areaNow?.minor, chordNow?.id]) // eslint-disable-line react-hooks/exhaustive-deps
   const ghosts: NeckDot[] = useMemo(() => {
     if (tones === 'off' || !underChord) return []
     const out: NeckDot[] = []
@@ -743,7 +782,10 @@ export function Composer() {
     return out
   }, [tones, underChord?.symbol, k, arr, improv]) // eslint-disable-line react-hooks/exhaustive-deps
   const rom = useMemo(() => (analysis ? romans(song) : null), [analysis, song.chords, song.key]) // eslint-disable-line react-hooks/exhaustive-deps
-  const rels = useMemo(() => (analysis ? relations(song) : []), [analysis, song.chords]) // eslint-disable-line react-hooks/exhaustive-deps
+  const rels = useMemo(() => (level === 'full' ? relations(song) : []), [level, song.chords]) // eslint-disable-line react-hooks/exhaustive-deps
+  const modeOf = useMemo(() => (analysis ? modes(song) : undefined), [analysis, song.chords]) // eslint-disable-line react-hooks/exhaustive-deps
+  const unsure = useMemo(() => (analysis ? unsureChords(song) : undefined), [analysis, song.chords, song.key]) // eslint-disable-line react-hooks/exhaustive-deps
+  const legend = useMemo(() => legendOf(rels, !!unsure?.size), [rels, unsure])
   // the hand: the last place it was, so it does not jump on an open string or a rest
   let pos: number | null = null
   for (let i = k; i >= 0 && pos == null; i--) pos = arr.steps[i].pos
@@ -1103,7 +1145,7 @@ export function Composer() {
                 <span className={s.toolTxt}>✦ harmony ▾</span>
                 <kbd>I</kbd>
               </button>
-              {ideasOpen && <HarmonyMenu song={song} cursor={cursor} commit={commit} analysis={analysis} setAnalysis={setAnalysis} onClose={() => setIdeasOpen(false)} />}
+              {ideasOpen && <HarmonyMenu song={song} cursor={cursor} commit={commit} analysis={analysis} setAnalysis={(v) => setLevel(v ? (level === 'off' ? 'full' : level) : 'off')} onClose={() => setIdeasOpen(false)} />}
             </div>
           </div>
           <select
@@ -1144,6 +1186,9 @@ export function Composer() {
         <ScoreEditor
           romans={rom}
           relations={rels}
+          modes={modeOf}
+          areas={areas}
+          unsure={unsure}
           writing={writing}
           resting={restMode}
           chordSel={chordSel}
@@ -1242,33 +1287,18 @@ export function Composer() {
             </button>
           ))}
           <span className={s.addHint}>
-            {analysis && (
-              <>
-                <svg className={s.legendMark} viewBox="0 0 30 12" aria-hidden>
-                  <path d="M2 2 v6 H28 v-6" />
-                </svg>
-                ii–V{' '}
-                <svg className={s.legendMark} viewBox="0 0 30 12" aria-hidden>
-                  <path d="M2 3 Q15 14 27 4" />
-                  <path d="M27 4 l-6 0.5 l3.5 4 z" className={s.legendFill} />
-                </svg>
-                V resolves{' '}
-                <svg className={`${s.legendMark} ${s.legendDash}`} viewBox="0 0 30 12" aria-hidden>
-                  <path d="M2 3 Q15 14 27 4" />
-                </svg>
-                tritone sub{' '}
-                <svg className={`${s.legendMark} ${s.legendDot}`} viewBox="0 0 30 12" aria-hidden>
-                  <path d="M2 3 Q15 14 27 4" />
-                </svg>
-                backdoor, deceptive, passing °{' '}
-                <svg className={s.legendMark} viewBox="0 0 30 12" aria-hidden>
-                  <path d="M3 9 v-5 H27 M15 9 v-5 M27 9 v-5" />
-                </svg>
-                chain of 5ths ·{' '}
-              </>
-            )}
             Click a bar's number: its tools open right over it (＋ before, ＋ after, copy, empty, delete).
           </span>
+          {legend.length > 0 && (
+            <span className={s.legendRow} aria-label="What the marks of the analysis mean">
+              {legend.map((l) => (
+                <span key={l.id} title={l.say}>
+                  {l.draw}
+                  {l.text}
+                </span>
+              ))}
+            </span>
+          )}
         </div>
       </section>
 
@@ -1362,7 +1392,10 @@ export function Composer() {
                 <option value="off">nothing</option>
               </select>
             </label>
-            <Checkbox label="Analysis (numerals, brackets, arrows)" checked={analysis} onChange={setAnalysis} />
+            <span className={s.field} title="off: nothing · numerals: the Roman numerals and the modes, no marks · full: with the brackets, arrows and lines">
+              analysis
+              <Segmented label="Analysis" value={level} options={LEVELS} onChange={setLevel} />
+            </span>
             <Checkbox label="Hear chords" checked={playChords} onChange={setPlayChords} />
             <Checkbox label="Loop" checked={loop} onChange={setLoop} />
             <Checkbox label="Click" checked={click} onChange={setClick} />

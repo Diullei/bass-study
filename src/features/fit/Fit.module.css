@@ -319,10 +319,6 @@
 .board {
   fill: color-mix(in srgb, var(--desk), var(--paper-sheet) 55%);
 }
-.inlay {
-  fill: var(--paper-sheet);
-  stroke: var(--paper-edge);
-}
 .nut {
   stroke: var(--ink-soft);
   stroke-width: 5;
@@ -370,6 +366,9 @@
   font: 700 11px var(--font-hand);
   fill: var(--pencil-light);
   transition: fill 0.15s;
+}
+.neck .fnumKey {
+  fill: var(--pencil);
 }
 .neck .fnumOn {
   fill: var(--ink);

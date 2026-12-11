@@ -1,6 +1,7 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router'
 import { LegacyLessonRedirect } from './features/method/MethodRoutes'
 import { Metronome } from './features/metronome/Metronome'
+import { NameWidget } from './features/namer/NameWidget'
 import { IntervalWidget } from './features/intervals/IntervalWidget'
 import { Settings } from './features/settings/Settings'
 import { CornerDock } from './features/shell/CornerDock'
@@ -29,9 +30,10 @@ export function App() {
           </Routes>
           </InstrumentGate>
           {/* the tools, minimized in the bottom-right corner: one metronome for the whole app (it keeps running
-              as you move between pages), the interval ruler, the notebook's settings */}
+              as you move between pages), the interval ruler, the chord namer, the notebook's settings */}
           <CornerDock>
             <IntervalWidget />
+            <NameWidget />
             <Metronome />
             <Settings />
           </CornerDock>

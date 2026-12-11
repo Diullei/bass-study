@@ -9,13 +9,14 @@
  *   - improvisation: the scale of each chord in its context and the pentatonics over it, from the notebook's own
  *     chord-scale and pentatonic chapters.
  */
-import { chordScale, type ChordScale } from '../../chords/scales'
+import { chordScale, type ChordScale, type ScaleContext } from '../../chords/scales'
 import { ladderOf } from '../../pentatonics/ladders'
 import { parseChord, type ParsedChord } from '../../../theory/chordParse'
 import { INST } from '../../../theory/instrument'
 import { mod, nm } from '../../../theory/notes'
 import { barTicks, cleanSong, keyOf, midiOfS, spellMidi, TPQ, type SChord, type SNote, type Song } from './song'
 import { ctxOf, keyHome, type Ctx } from './suggest'
+import { analyseModern, analysePatterns, readChords } from './harmonyModern'
 
 const FLAT = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B']
 const SHARPISH = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'G#', 'A', 'Bb', 'B']
@@ -164,7 +165,8 @@ export const keyName = (k: KeyArea) => (k.minor ? KEYNAME_MIN[k.tonic] + ' minor
 /** The chords in time order with what the analysis needs of each: its kind and root, and the key it is heard in. */
 function analysed(song: Song) {
   const cs = [...song.chords].sort((a, b) => a.t - b.t)
-  const X = cs.map((c) => ctxOf(c.sym))
+  // a hybrid chord (B♭/C) is read as the chord of its bass (C9sus4); the others as written
+  const { X, M: MC } = readChords(cs, song.bars * barTicks(song))
   const areas = keyAreas(song)
   const K = cs.map((c) => areas.get(c.id) ?? null)
   // A few chords that would be "another key" with no cadence in them are not a modulation: they are colours of the key
@@ -261,7 +263,49 @@ function analysed(song: Song) {
     if (a.kind !== 'dom' || mod(a.root - k.tonic, 12) !== 7 || !(up === 1 || up === 2)) continue
     for (let j = i + 1; j < cs.length && K[j] === other && X[j] && belongs(X[j]!.root, X[j]!.kind, k) <= 0.7; j++) K[j] = k
   }
-  return { cs, X, K }
+  // Modern harmony: a vamp or a held chord that is a mode, a sus chord that is a tonic. Its chords are heard in the key of
+  // the mode (D Dorian is "D minor", G Mixolydian "G major"), whatever the cadence rules above made of them.
+  const M = analyseModern(MC)
+  M.areas.forEach((a) => {
+    const k = { tonic: a.tonic, minor: a.minor }
+    for (let i = a.s; i <= a.e; i++) if (K[i]) K[i] = k
+  })
+  // Second batch (harmonyModern.ts): a side-slipped ii–V is heard in the key a half step off the real one, and a chromatic approach
+  // chord in the key of the chord it leans into.
+  const P = cs.map((c) => {
+    const r = parseChord(c.sym)
+    return r.ok ? r.chord : null
+  })
+  const PT = analysePatterns(MC, P, K, M, thirdsOf(X))
+  PT.slips.forEach((s) => {
+    for (let i = s.s; i <= s.e; i++) if (K[i]) K[i] = s.key
+  })
+  PT.approaches.forEach((a) => {
+    if (K[a.to]) K[a.at] = K[a.to]
+  })
+  return { cs, X, K, M, MC, P, PT }
+}
+
+/**
+ * Key centres a third apart: three major chords or more (each with or without its own V, or its own ii–V, before it) whose roots
+ * step by the same major or minor third. `s`..`e` are the first and last of those chords.
+ */
+function thirdsOf(X: (Ctx | null)[]): { s: number; e: number; major: boolean }[] {
+  const out: { s: number; e: number; major: boolean }[] = []
+  const tonics = X.map((_, i) => i).filter((i) => X[i]?.kind === 'maj')
+  // the chords between two centres: nothing, a V, or a ii–V that falls onto the centre
+  const lead = (t: number, u: number) => {
+    if (u - t <= 2) return true
+    return u - t === 3 && !!X[u - 2] && !!X[u - 1] && minorish(X[u - 2]!) && X[u - 1]!.kind === 'dom' && mod(X[u - 2]!.root - X[u - 1]!.root, 12) === 7 && mod(X[u - 1]!.root - X[u]!.root, 12) === 7
+  }
+  for (let a = 0; a + 2 < tonics.length; ) {
+    let b = a
+    const step = mod(X[tonics[a + 1]]!.root - X[tonics[a]]!.root, 12)
+    if ([3, 4, 8, 9].includes(step)) while (b + 1 < tonics.length && lead(tonics[b], tonics[b + 1]) && mod(X[tonics[b + 1]]!.root - X[tonics[b]]!.root, 12) === step) b++
+    if (b - a >= 2) out.push({ s: tonics[a], e: tonics[b], major: step === 4 || step === 8 })
+    a = Math.max(b, a + 1)
+  }
+  return out
 }
 
 /** The key every chord is heard in, with what the analysis knows (a dominant in the key of its target, a deceptive cadence in its own). */
@@ -278,12 +322,14 @@ export function localKeys(song: Song): Map<number, KeyArea> {
  * (secondary dominants and their related ii, the chords named II…/x), are not here.
  */
 export function borrowings(song: Song): Map<number, string> {
-  const { cs, X, K } = analysed(song)
+  const { cs, X, K, M } = analysed(song)
   const out = new Map<number, string>()
   cs.forEach((c, i) => {
     const me = X[i]
     const k = K[i]
     if (!me || !k) return
+    // the chords of a mode are its own, not borrowed
+    if (M.areaOf[i]) return
     const next = X[i + 1]
     const down = next ? mod(me.root - next.root, 12) : -1
     // a related ii (named II…/x in the numerals) is a preparation, not a colour: Cm7 before F7 B♭7 in F
@@ -345,6 +391,28 @@ function iiTarget(X: (Ctx | null)[], K: (KeyArea | null)[], i: number): string {
 }
 
 /**
+ * The tonic as a dominant seventh that goes to the IV (a blues: C7 F7 C7, G7 Cm7 G7 in G): the chord is the I7, not the V7 of
+ * the IV, and nothing resolves from it. The chord is a dominant on the tonic of its key area, a fifth above the next chord, and
+ * the next chord is a dominant too (I7 – IV7) or the key area opens on a dominant seventh on its own tonic. Not when its own ii
+ * has just prepared it, and not after the major-seventh or sixth form of the tonic (Cmaj7 C7 F): then the tonic has been heard.
+ */
+function bluesTonic(X: (Ctx | null)[], K: (KeyArea | null)[], i: number): boolean {
+  const me = X[i]
+  const next = X[i + 1]
+  const k = K[i]
+  if (!me || !next || !k || me.kind !== 'dom' || k.minor || mod(me.root - k.tonic, 12) !== 0 || mod(me.root - next.root, 12) !== 7) return false
+  if (!!X[i - 1] && minorish(X[i - 1]!) && mod(X[i - 1]!.root - me.root, 12) === 7) return false
+  if (next.kind === 'dom') return true
+  const same = (a: number, b: number) => !!K[a] && !!K[b] && K[a]!.tonic === K[b]!.tonic && K[a]!.minor === K[b]!.minor
+  let s = i
+  while (s > 0 && same(s - 1, i)) s--
+  const first = X[s]
+  const before = X[i - 1]
+  const afterTonic = !!before && before.kind === 'maj' && before.root === me.root
+  return !afterTonic && !!first && first.kind === 'dom' && k.tonic === first.root
+}
+
+/**
  * The Roman numeral of every chord, each in the key it is heard in. Where the key changes, the numeral is headed by
  * the new key ("B♭: IIm9"). A chord is named by what it does, when it does something:
  *   V7/x      a dominant that resolves down a fifth to a chord that is not the tonic;
@@ -354,34 +422,38 @@ function iiTarget(X: (Ctx | null)[], K: (KeyArea | null)[], i: number): string {
  * and by its degree in the key otherwise.
  */
 export function romans(song: Song): Map<number, string> {
-  const { cs, X, K } = analysed(song)
+  return romansDetail(song).out
+}
+
+/** The numerals, and the chords whose numeral a functional rule wrote (V7/x, subV7, II…/x, a diminished chord's, a hybrid's …) and not just the degree. */
+function romansDetail(song: Song): { out: Map<number, string>; named: Set<number> } {
+  const { cs, X, K: K0, M, MC, PT } = analysed(song)
+  // inside a Coltrane substitution the numerals are read from the home I: Dm7 E♭7 A♭maj7 B7 Emaj7 G7 Cmaj7 is IIm7 V7/♭VI ♭VImaj7 V7/III IIImaj7 V7 Imaj7
+  const K = K0.map((k, i) => PT.coltrane.find((c) => i >= c.s && i <= c.e)?.home ?? k)
   const lent = borrowings(song)
   const out = new Map<number, string>()
+  const named = new Set<number>()
   let last: KeyArea | null = null
   const deg = (pc: number, k: KeyArea) => NUM[mod(pc - k.tonic, 12)]
   const targetOf = (c: Ctx, k: KeyArea) => deg(c.root, k) + (minorish(c) ? 'm' : '')
-  const sameArea = (a: number, b: number) => !!K[a] && !!K[b] && K[a]!.tonic === K[b]!.tonic && K[a]!.minor === K[b]!.minor
-  // The tonic as a dominant seventh (a blues: G7 Cm7 G7 in G): when the key area opens on a dominant seventh on its own
-  // tonic, that chord is the tonic (I7) and not the V7 of the IV it goes to. It is V7/IV only when its own ii comes before
-  // it, or when it follows the major-seventh or sixth form of the tonic (Cmaj7 C7 F): then the tonic has been heard already.
-  const tonicIsDominant = (i: number) => {
-    let s = i
-    while (s > 0 && sameArea(s - 1, i)) s--
-    const first = X[s]
-    const before = X[i - 1]
-    const afterTonic = !!before && before.kind === 'maj' && before.root === X[i]!.root
-    return !afterTonic && !!first && first.kind === 'dom' && K[i]!.tonic === first.root
-  }
   cs.forEach((c, i) => {
     const me = X[i]
     const k = K[i]
     if (!me || !k) return
     // a diminished chord is always written with the degree sign: I°7, ♯IV°7
-    const q = qualityOf(c.sym).replace(/b/g, '♭').replace(/#/g, '♯').replace(/^dim/, '°')
+    // a hybrid chord has the quality of the chord it is read as (B♭/C: V9sus4)
+    const q = MC[i]?.hyb ? MC[i]!.hyb!.q : qualityOf(c.sym).replace(/b/g, '♭').replace(/#/g, '♯').replace(/^dim/, '°')
     const d = mod(me.root - k.tonic, 12)
     const next = X[i + 1] ?? null
     let label = NUM[d] + q
     const down = next ? mod(me.root - next.root, 12) : -1
+    // inside a mode a chord is its degree of the mode, whatever it would be called in a progression
+    if (M.areaOf[i]) {
+      if (!last || last.tonic !== k.tonic || last.minor !== k.minor) label = `${k.minor ? KEYNAME_MIN[k.tonic] + 'm' : KEYNAME[k.tonic]}: ${label}`
+      last = k
+      out.set(c.id, label)
+      return
+    }
     if (me.kind === 'dom' && !next && d === 0 && !k.minor && !!X[i - 1] && minorish(X[i - 1]!) && mod(X[i - 1]!.root - me.root, 12) === 7) {
       // the tonic dominant that ends the piece after its own ii: it is on its way to the IV (V7/IV)
       label = 'V7/IV'
@@ -389,8 +461,7 @@ export function romans(song: Song): Map<number, string> {
       const nd = mod(next.root - k.tonic, 12)
       // the blues: the tonic as a dominant going to a IV that is a dominant too is the I7 (I7 – IV7), unless its own ii
       // has just prepared it; going to a IV that is a major or a minor chord it is V7/IV (C7 – Fmaj7)
-      const prepared = !!X[i - 1] && minorish(X[i - 1]!) && mod(X[i - 1]!.root - me.root, 12) === 7
-      if (down === 7 && d === 0 && !k.minor && !prepared && (next.kind === 'dom' || tonicIsDominant(i))) label = 'I' + q
+      if (bluesTonic(X, K, i)) label = 'I' + q
       // in a minor key the dominant on the subtonic is that key's own ♭VII7 (the V of its ♭III), not a secondary dominant
       else if (down === 7 && k.minor && d === 10) label = '♭VII' + q
       else if (down === 7 && nd !== 0) label = `V7/${targetOf(next, k)}`
@@ -422,11 +493,48 @@ export function romans(song: Song): Map<number, string> {
       const target = (k.minor ? { 0: 'IVm', 2: 'V' } : { 2: 'V', 4: 'VIm', 9: 'IIm', 11: 'IIIm' })[d as 0]
       if (target) label = `V7/${target}`
     }
+    if (label !== NUM[d] + q || MC[i]?.hyb || me.kind === 'dim') named.add(c.id)
     // MI: modal interchange, a chord borrowed from a mode on the same tonic
     if (lent.has(c.id)) label += ' ᴹᴵ'
     if (!last || last.tonic !== k.tonic || last.minor !== k.minor) label = `${k.minor ? KEYNAME_MIN[k.tonic] + 'm' : KEYNAME[k.tonic]}: ${label}`
     last = k
     out.set(c.id, label)
+  })
+  return { out, named }
+}
+
+/** The mode heard at a chord that is inside a modal passage (a vamp, a held chord, a sus tonic): "D Dorian", "G Mixolydian". */
+export function modes(song: Song): Map<number, string> {
+  const { cs, M } = analysed(song)
+  const out = new Map<number, string>()
+  cs.forEach((c, i) => M.areaOf[i] && out.set(c.id, M.areaOf[i]!.name))
+  return out
+}
+
+/**
+ * The chords the analysis has no explanation for: not of the key they are heard in (`belongs` over 0.5), not borrowed,
+ * not named by what they do (V7/x, subV7, II…/x, a diminished chord's name, a hybrid's), not in a mode, and in no mark at all
+ * (pair or group). The composer shows them with a "?".
+ */
+export function unsureChords(song: Song): Set<number> {
+  const { cs, X, K, M } = analysed(song)
+  const lent = borrowings(song)
+  const { named } = romansDetail(song)
+  const marked = new Set<number>()
+  for (const r of relations(song)) {
+    marked.add(r.from)
+    marked.add(r.to)
+    r.ids?.forEach((id) => marked.add(id))
+  }
+  const out = new Set<number>()
+  cs.forEach((c, i) => {
+    const me = X[i]
+    const k = K[i]
+    if (!me || !k || M.areaOf[i]) return
+    // the plain triads of the key are its own chords (belongs() leaves out the major V and the minor key's ♭VII)
+    const d = mod(me.root - k.tonic, 12)
+    const triad = me.kind === 'maj' ? (k.minor ? [3, 8, 10] : [0, 5, 7]) : me.kind === 'min' ? (k.minor ? [0, 5, 7] : [2, 4, 9]) : []
+    if (belongs(me.root, me.kind, k) > 0.5 && !triad.includes(d) && !lent.has(c.id) && !named.has(c.id) && !marked.has(c.id)) out.add(c.id)
   })
   return out
 }
@@ -697,8 +805,22 @@ export interface Improv {
 
 const PENT_Q: Record<Ctx['kind'], string> = { min: 'm7', maj: 'maj7', dom: '7', hdim: 'm7♭5', dim: 'm7♭5', other: 'maj7' }
 
-/** What to play over the chord `sym`, going to `next`, in the key of the piece. */
-export function improvOver(song: Song, sym: string, next: string | null, area?: KeyArea | null): Improv | null {
+/** The semitones from the tonic of a mode to the tonic of the major key whose notes it plays: D Dorian is C major, a step under. */
+const MODE_UNDER: Record<string, number> = { Dorian: 2, Phrygian: 4, Lydian: 5, Mixolydian: 7, Aeolian: 9 }
+
+/**
+ * What to play over the chord `sym`, going to `next`, in the key of the piece. `at` is the id of the chord in the piece, when
+ * known: a chord inside a modal area (a vamp, a held chord, a sus tonic) takes the area's mode, rotated to the chord.
+ *
+ * Choice of the scale (the rest is `chordScale`, from the notebook's chord-scale chapter):
+ *   - in a modal area: the notes of the area's mode started on the chord (G7 in D Dorian: G Mixolydian);
+ *   - a dominant that is a tritone substitute (a half step over the next chord), the backdoor ♭VII7 (a whole step under the next
+ *     chord) or a II7 that goes nowhere a fifth down: Lydian dominant, the ♯11 being the root of the dominant it stands for;
+ *   - a V7 that falls a fifth onto a minor chord, or a symbol that writes alt, ♯9 or ♭13 (and no natural 9, 11 or 13 that the
+ *     altered scale does not have): the altered scale;
+ *   - m(maj7) and m6: melodic minor (chordScale).
+ */
+export function improvOver(song: Song, sym: string, next: string | null, area?: KeyArea | null, at?: number | null): Improv | null {
   const r = parseChord(sym)
   const me = ctxOf(sym)
   if (!r.ok || !me) return null
@@ -707,7 +829,45 @@ export function improvOver(song: Song, sym: string, next: string | null, area?: 
   let scale: ChordScale | null = null
   try {
     const plainSym = (s: string) => s.replace(/♭/g, 'b').replace(/♯/g, '#').replace(/m\(maj(\d+)\)/, 'mMaj$1').replace(/\/[A-G][#b]?$/, '').replace('6/9', '69')
-    scale = chordScale(plainSym(sym), { key: major, minor, next: next ? plainSym(next) : undefined })
+    const q = plainSym(qualityOf(sym))
+    const nx = ctxOf(next)
+    const ctx: ScaleContext = { key: major, minor, next: next ? plainSym(next) : undefined }
+    let why = ''
+    const modalArea = at != null ? (() => {
+      const { cs, M } = analysed(song)
+      const i = cs.findIndex((c) => c.id === at)
+      return i >= 0 ? M.areaOf[i] : null
+    })() : null
+    if (modalArea) {
+      ctx.key = mod(modalArea.tonic - MODE_UNDER[modalArea.mode], 12)
+      ctx.minor = false
+      why = `${modalArea.name}: inside a mode every chord takes the mode's notes, started on its own root`
+    } else if (me.kind === 'dom' && !/b9|#9|b13|#5|b5|alt|sus|add|dim/.test(q)) {
+      const d = mod(me.root - major, 12)
+      const sub = !!nx && mod(me.root - nx.root, 12) === 1
+      const backdoor = !!nx && !minor && d === 10 && mod(nx.root - me.root, 12) === 2
+      const secondDegree = !!nx && !minor && d === 2 && mod(me.root - nx.root, 12) !== 7
+      if (sub || backdoor || secondDegree) {
+        ctx.force = 'lydDom'
+        why = sub
+          ? 'a tritone substitute: the Lydian dominant, whose ♯11 is the root of the dominant it replaces'
+          : backdoor
+            ? 'the backdoor dominant (♭VII7 into the I): the Lydian dominant, with the ♯11 over it'
+            : 'a II7 that does not fall a fifth is not a V of anything: the Lydian dominant, the dominant colour with the ♯11'
+      }
+    }
+    if (!ctx.force && !modalArea && me.kind === 'dom') {
+      const tokens = q.replace(/[b#](5|9|11|13)/g, '')
+      const natural = /(9|11|13)/.test(tokens.replace(/^[A-G][#b]?/, ''))
+      const writes = /alt|#9|b13/.test(q) && !/sus/.test(q)
+      const toMinor = !!nx && (nx.kind === 'min' || nx.kind === 'hdim') && mod(me.root - nx.root, 12) === 7 && !/sus|#11/.test(q)
+      if ((writes || toMinor) && !natural) {
+        ctx.force = 'altered'
+        why = writes ? 'the symbol writes an altered tension: the altered scale has them all (♭9 ♯9 ♭5 ♯5), every note bent' : 'a V7 that resolves to a minor chord: the altered scale, every tension pulling to the key of the chord it goes to'
+      }
+    }
+    scale = chordScale(plainSym(sym), ctx)
+    if (scale && why) scale = { ...scale, why }
   } catch {
     scale = null
   }
@@ -964,11 +1124,30 @@ export function applyRewrite(song: Song, ids: number[], rw: Rewrite): Song {
  *   pedal      the chords change over one bass note;
  *   cliche     one chord, and one voice inside it walking by half steps (Cm · Cm(maj7) · Cm7 · Cm6);
  *   thirds     key centres a major third apart (the Coltrane cycle), or a minor third apart.
+ * Modern harmony, group marks too (see harmonyModern.ts; they may cover one chord or two, and have `label` and `say`):
+ *   vamp       a loop: 1 to 4 chords played twice or more with no dominant resolving out of it (label "vamp ×2");
+ *   modal      a mode: the chords are degrees of one tonic (label "D Dorian", "G Mixolyd."); inside it there is no ii–V, no
+ *              resolving dominant and no cycle: those marks are not drawn there;
+ *   parallel   dominants in parallel: three or more moving by a constant step that resolves nothing (label "parallel 7ths");
+ *   hybrid     a triad or seventh over a bass that is not one of its tones: one chord of the bass, ONE mark for the chord
+ *              (`ids` has one id; the label is the chord it is read as: "C9sus4"). Its numeral is the degree of the bass with
+ *              that quality: V9sus4, V7sus♭9, V13sus4, V13♯11, Imaj13♯11, Im7, IIm7♭5.
+ *   bassline   (second batch, harmonyModern.ts) a bass line stepping one way under four chords or more, some of them inversions: label "bass ↓" / "bass ↑";
+ *   cliche     also the bass of one chord falling by half steps (Cm Cm/B Cm/B♭ Cm/A): label "bass cliché";
+ *   approach   a short chord a half step off the chord it leads to, of its quality: label "appr.";
+ *   planing    one chord quality moving in parallel, three chords or more, no fifths, no key holding them: label "planing maj7";
+ *   subchain   three dominants or more falling by half steps: label "sub chain";
+ *   sideslip   a ii–V a half step off its real place, played before the real one: label "side-slip";
+ *   mediant    two chords of one quality a third apart that no key holds: label "mediant";
+ *   thirds     also a Coltrane substitution of a ii–V–I (one mark over the whole pattern, in place of the cycle inside it);
+ *   turnaround the Lady Bird turnaround: label "Lady Bird";
+ *   cadence    the Andalusian cadence: label "Andalusian".
+ * The `pedal` mark names its class in the label ("V pedal G", "I pedal C": the degree of the bass in the key).
  */
 export interface Relation {
   from: number
   to: number
-  kind: 'resolve' | 'sub' | 'iiV' | 'iiSub' | 'backdoor' | 'deceptive' | 'dim' | 'plagal' | 'cycle' | 'pedal' | 'cliche' | 'thirds'
+  kind: 'resolve' | 'sub' | 'iiV' | 'iiSub' | 'backdoor' | 'deceptive' | 'dim' | 'plagal' | 'cycle' | 'pedal' | 'cliche' | 'thirds' | 'vamp' | 'modal' | 'parallel' | 'hybrid' | 'bassline' | 'approach' | 'planing' | 'subchain' | 'sideslip' | 'mediant' | 'turnaround' | 'cadence'
   /** For a mark over several chords: every chord of it, in order. */
   ids?: number[]
   /** The few letters written on such a mark. */
@@ -990,15 +1169,27 @@ export const RELATION_SAYS: Record<Relation['kind'], string> = {
   pedal: 'a pedal point: the chords change over one bass note',
   cliche: 'a line cliché: the chord stays, one voice inside it walks by half steps',
   thirds: 'key centres a third apart: a symmetric cycle',
+  vamp: 'a loop: the same few chords come round again with nothing resolving out of them',
+  modal: 'a mode: the chords are degrees of one tonic, not a progression of functions',
+  parallel: 'dominant sevenths in parallel: none resolves, each is a colour',
+  hybrid: 'a triad over a bass that is not in it: one chord of the bass note',
+  bassline: 'a bass line that walks by step under the chords: hear the chords against it',
+  approach: 'an approach chord: a half step off the chord it leads to, with its quality',
+  planing: 'constant structure: one chord quality moving in parallel, each chord a colour',
+  subchain: 'dominants falling by half steps: each the tritone substitute of the next',
+  sideslip: 'a side-slip: a ii–V a half step off its real place, then the real one',
+  mediant: 'a chromatic mediant: two chords of one quality a third apart that no key holds',
+  turnaround: 'a named turnaround: four chords that lead back to the tonic',
+  cadence: 'a named cadence: a stock closing formula',
 }
 
 export function relations(song: Song): Relation[] {
-  const cs = [...song.chords].sort((a, b) => a.t - b.t)
-  const X = cs.map((c) => ctxOf(c.sym))
+  const { cs, X, K: areas, M, MC, PT } = analysed(song)
   const out: Relation[] = []
+  // inside a mode nothing is a ii–V, a resolution or a link of a cycle
+  const modal = (i: number) => !!M.areaOf[i]
   // the diminished fifth of the cycle only counts inside a key: from the IV of a major key (F to Bø in C), or the ♭VI of
   // a minor one (E♭ to Aø in G minor), not from a tonic to its ♯IV (C to F♯ø)
-  const areas = analysed(song).K
   const diminishedFifth = (i: number) => {
     const k = areas[i]
     return !!k && mod(X[i]!.root - k.tonic, 12) === (k.minor ? 8 : 5)
@@ -1007,7 +1198,7 @@ export function relations(song: Song): Relation[] {
   const link = (i: number) => {
     const a = X[i]
     const b = X[i + 1]
-    if (!a || !b) return false
+    if (!a || !b || modal(i) || modal(i + 1)) return false
     const down = mod(a.root - b.root, 12)
     // a fifth down; a tritone substitute (or the ii before one) a half step down; and the one diminished fifth of the
     // cycle inside a key (IV → VIIø, as E♭maj7 → Am7♭5 in G minor)
@@ -1019,9 +1210,13 @@ export function relations(song: Song): Relation[] {
   for (let i = 0; i + 1 < cs.length; i++) {
     const a = X[i]
     const b = X[i + 1]
-    if (!a || !b) continue
+    if (!a || !b || modal(i) || modal(i + 1)) continue
+    // a hybrid chord over the same bass as its neighbour (G7sus4 → Em7/G): the bass does not move, so nothing resolves
+    if ((MC[i]?.hyb || MC[i + 1]?.hyb) && MC[i]!.bass === MC[i + 1]!.bass) continue
     const down = mod(a.root - b.root, 12)
     const pair = (kind: Relation['kind']) => out.push({ from: cs[i].id, to: cs[i + 1].id, kind })
+    // the blues' own I7 (C7 F7): the tonic, not a dominant resolving
+    if (a.kind === 'dom' && down === 7 && bluesTonic(X, areas, i)) continue
     if (a.kind === 'dom' && down === 7) pair('resolve')
     else if (a.kind === 'dom' && down === 1) pair('sub')
     // a ii and the dominant a fifth below it are always a ii–V (Abm7 Db7 is a ii–V even if Db7 then goes home as a tritone
@@ -1054,7 +1249,22 @@ export function relations(song: Song): Relation[] {
     while (j + 1 < cs.length && bassOf(j + 1) === bassOf(i) && bassOf(i) >= 0) j++
     const roots = new Set(cs.slice(i, j + 1).map((_, k) => P[i + k]?.rootPc))
     const slash = cs.slice(i, j + 1).some((_, k) => P[i + k]?.bass && P[i + k]!.bass!.pc !== P[i + k]!.rootPc)
-    if (j - i >= 2 && roots.size >= 2 && slash) group(i, j, 'pedal', `${note(bassOf(i))} pedal`, `a pedal point on ${note(bassOf(i))}: the chords change over one bass note`)
+    if (j - i >= 2 && roots.size >= 2 && slash) {
+      // its class, from the degree of the bass in the key: a dominant pedal (V) is released by the I, a tonic pedal (I) holds home
+      const k = areas[i]
+      const n = note(bassOf(i))
+      const deg = k ? NUM[mod(bassOf(i) - k.tonic, 12)] : ''
+      const kn = k ? keyName(k) : ''
+      const label = !deg ? `${n} pedal` : `${deg} pedal ${n}`.length <= 12 ? `${deg} pedal ${n}` : `${deg} ped. ${n}`
+      const say = !deg
+        ? `a pedal point on ${n}: the chords change over one bass note`
+        : deg === 'V'
+          ? `a dominant pedal on ${n} (the V of ${kn}): the bass holds the dominant while the chords change over it, and the I releases it`
+          : deg === 'I'
+            ? `a tonic pedal on ${n} (the I of ${kn}): the bass holds home while the chords change over it`
+            : `a pedal on ${n} (the ${deg} of ${kn}): the chords change over one bass note`
+      group(i, j, 'pedal', label, say)
+    }
     i = Math.max(j, i + 1)
   }
   // line clichés: the same root three times or more, and one voice a half step further each time
@@ -1075,20 +1285,23 @@ export function relations(song: Song): Relation[] {
           if (j > best) (best = j), (dirBest = dir)
         }
     }
-    if (best - i >= 2) group(i, best, 'cliche', 'line cliché', `a line cliché: ${note(P[i]!.rootPc)} stays, one voice inside it walks ${dirBest > 0 ? 'up' : 'down'} by half steps`)
+    if (best - i >= 2 && !PT.marks.some((m) => m.kind === 'cliche' && i >= m.s && best <= m.e)) group(i, best, 'cliche', 'line cliché', `a line cliché: ${note(P[i]!.rootPc)} stays, one voice inside it walks ${dirBest > 0 ? 'up' : 'down'} by half steps`)
     i = Math.max(best, i + 1)
   }
-  // symmetric cycles: three key centres (major chords, each with or without its own V before it) a third apart
-  const tonics = cs.map((_, i) => i).filter((i) => X[i]?.kind === 'maj')
-  for (let a = 0; a + 2 < tonics.length; ) {
-    let b = a
-    const step = mod(X[tonics[a + 1]]!.root - X[tonics[a]]!.root, 12)
-    if ([3, 4, 8, 9].includes(step)) while (b + 1 < tonics.length && tonics[b + 1] - tonics[b] <= 2 && mod(X[tonics[b + 1]]!.root - X[tonics[b]]!.root, 12) === step) b++
-    if (b - a >= 2) {
-      const major = step === 4 || step === 8
-      group(tonics[a], tonics[b], 'thirds', major ? 'maj 3rds' : 'min 3rds', major ? 'key centres a major third apart: the octave cut in three (the Coltrane cycle)' : 'key centres a minor third apart: the octave cut in four')
-    }
-    a = Math.max(b, a + 1)
-  }
+  // symmetric cycles: three key centres (major chords, each with or without its own V before it) a third apart. A Coltrane
+  // substitution of a ii–V–I (second batch) is one cycle of its own that takes the place of the one inside it.
+  thirdsOf(X)
+    .filter((t) => !PT.coltrane.some((c) => t.s >= c.s && t.e <= c.e))
+    .forEach((t) => group(t.s, t.e, 'thirds', t.major ? 'maj 3rds' : 'min 3rds', t.major ? 'key centres a major third apart: the octave cut in three (the Coltrane cycle)' : 'key centres a minor third apart: the octave cut in four'))
+  // modern harmony (harmonyModern.ts)
+  M.vamps.forEach((v) => group(v.s, v.e, 'vamp', v.reps > 1 ? `vamp ×${v.reps}` : 'vamp', `a loop: ${v.e - v.s + 1} chords that come round again with no dominant resolving out of them: practise it as one pattern and hear the key from where it rests`))
+  M.areas.forEach((a) =>
+    group(a.s, a.e, 'modal', a.label, a.via === 'sus' ? `${a.name}: a sus chord that resolves nothing is a tonic colour, not a dominant waiting` : `${a.name}: the chords are degrees of ${areaTonic(a.tonic)}${a.minor ? ' minor' : ''}, a mode, so there is no ii–V and nothing resolves`),
+  )
+  M.parallel.forEach((p) => group(p.s, p.e, 'parallel', 'parallel 7ths', 'dominant sevenths in parallel: none resolves, each is a colour (blues or Mixolydian), not the V of the next'))
+  MC.forEach((m, i) => m?.hyb && group(i, i, 'hybrid', m.hyb.name, m.hyb.say))
+  PT.marks.forEach((m) => group(m.s, m.e, m.kind, m.label, m.say))
   return out
 }
+
+const areaTonic = (pc: number) => KEYNAME[mod(pc, 12)]

@@ -1,0 +1,274 @@
+/* "Name a chord": a card of notebook paper in the corner tools, a sibling of the interval ruler's card. */
+.fab {
+  position: fixed;
+  right: 18px;
+  bottom: 140px;
+  z-index: 30;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px 6px;
+  font: 700 17px var(--font-hand);
+  color: var(--ink);
+  background: var(--sticky-green);
+  border: 0;
+  box-shadow: var(--shadow-note);
+  transform: rotate(-1.5deg);
+  cursor: pointer;
+}
+.fab:hover,
+.fab:focus-visible {
+  transform: rotate(-0.5deg) translateY(-1px);
+}
+
+.panel {
+  position: fixed;
+  /* beside the metronome's window (up to 403px at the right edge), so both can be open without covering each other;
+     on a narrower screen it moves over to the edge */
+  right: max(18px, min(436px, calc(100vw - 560px)));
+  bottom: 76px;
+  z-index: 31;
+  width: min(540px, calc(100vw - 36px));
+  max-height: calc(100vh - 92px);
+  max-height: calc(100dvh - 92px);
+  overflow-y: auto;
+  padding: var(--sp-2) var(--sp-3) var(--sp-3);
+  background: var(--paper-sheet);
+  border: 1.5px solid var(--ink-soft);
+  border-radius: var(--wobble-1);
+  box-shadow: var(--shadow-sheet), 0 14px 30px -14px rgba(40, 32, 18, 0.5);
+  outline: none;
+}
+.collapsed {
+  width: min(340px, calc(100vw - 36px));
+  padding-bottom: var(--sp-2);
+}
+.head {
+  user-select: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  font: 700 var(--fs-lg) var(--font-hand);
+}
+.title {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  min-width: 0;
+  white-space: nowrap;
+}
+.headName {
+  margin-left: var(--sp-2);
+  padding: 0 8px;
+  background: var(--highlighter);
+  border-radius: var(--wobble-3);
+}
+.grip {
+  color: var(--pencil-light);
+  font-size: 0.8em;
+}
+.headBtns {
+  display: flex;
+  gap: 2px;
+}
+.hbtn {
+  width: 30px;
+  height: 30px;
+  font: 700 22px/1 var(--font-hand);
+  color: var(--ink-soft);
+  background: none;
+  border: 1.5px solid transparent;
+  border-radius: var(--wobble-1);
+  cursor: pointer;
+}
+.hbtn:hover,
+.hbtn:focus-visible {
+  color: var(--red-pen);
+  border-color: var(--red-pen);
+}
+
+/* The neck is drawn 24 frets long. In a card about 500px wide it scrolls sideways instead of shrinking: at that size
+   the dots, their degrees and the frets stay as readable as on the page. It starts at the nut, where bass chords are. */
+.neckWrap {
+  overflow-x: auto;
+  margin: 0 calc(-1 * var(--sp-1));
+}
+.neckWrap svg {
+  min-width: 680px;
+}
+
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: var(--sp-2);
+  padding-bottom: 4px;
+  border-bottom: 2px solid var(--ink-soft);
+}
+.placed {
+  flex: 1 1 140px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  min-width: 0;
+  font: 700 var(--fs-lg) / 1.1 var(--font-hand);
+}
+.empty {
+  font: 400 var(--fs-md) var(--font-hand);
+  color: var(--pencil-light);
+}
+
+.answer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  margin-top: var(--sp-2);
+  min-height: 92px;
+}
+.idle {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  margin: 0;
+  padding: var(--sp-3);
+  font: 400 var(--fs-md) var(--font-hand);
+  color: var(--ink-soft);
+  background: var(--paper);
+  border: 1.5px dashed var(--pencil-light);
+  border-radius: var(--wobble-1);
+}
+.mark {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  font: 700 17px var(--font-hand);
+  color: var(--paper-sheet);
+  background: var(--pencil-light);
+  border-radius: 50%;
+}
+.big {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px var(--sp-3);
+}
+.sym {
+  font: 700 var(--fs-2xl) / 1.05 var(--font-hand);
+  color: var(--ink);
+}
+.qual {
+  display: flex;
+  flex-direction: column;
+  font: 400 var(--fs-md) / 1.15 var(--font-hand);
+  color: var(--ink-soft);
+}
+.qual i {
+  font-style: normal;
+  font-size: var(--fs-xs);
+  color: var(--pencil);
+}
+.tones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+.tone {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+}
+.tone i {
+  font: 400 var(--fs-xs) var(--font-hand);
+  font-style: normal;
+  color: var(--pencil);
+}
+.deg {
+  display: inline-block;
+  min-width: 30px;
+  padding: 0 6px;
+  text-align: center;
+  font: 700 var(--fs-xs) var(--font-hand);
+  border: 1.5px solid currentColor;
+  border-radius: 999px;
+}
+.degRoot {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--paper-sheet);
+}
+.degGuide {
+  color: var(--green-pen);
+}
+.degColour {
+  color: var(--blue-pen);
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.chip {
+  padding: 2px 10px;
+  font: 700 var(--fs-md) var(--font-hand);
+  color: var(--ink);
+  background: var(--paper);
+  border: 1.5px solid var(--paper-edge);
+  border-radius: 999px;
+  cursor: pointer;
+}
+.chip:hover,
+.chip:focus-visible {
+  border-color: var(--pencil-light);
+}
+.chipOn {
+  border-color: var(--ink);
+  background: color-mix(in srgb, var(--highlighter), var(--paper-sheet) 55%);
+}
+
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2) var(--sp-3);
+  margin-top: var(--sp-2);
+  padding-top: var(--sp-2);
+  border-top: 1px dashed var(--pencil-light);
+}
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px var(--sp-3);
+  font: 400 var(--fs-sm) var(--font-hand);
+}
+.links a {
+  color: var(--blue-pen);
+}
+
+/* a phone: the card takes the width of the screen and sits at the bottom, above the tools' launcher */
+@media (max-width: 640px) {
+  .fab {
+    right: 10px;
+  }
+  .panel,
+  .collapsed {
+    left: 8px;
+    right: 8px;
+    bottom: 70px;
+    width: auto;
+    padding: var(--sp-2);
+  }
+  .neckWrap svg {
+    min-width: 640px;
+  }
+  /* an open metronome is docked at the bottom too: stand on top of it, not behind */
+  :global(body):has(:global([role='dialog'][aria-label='Metronome']:not([aria-hidden='true']))) .panel {
+    bottom: 134px;
+    max-height: calc(100dvh - 150px);
+  }
+}

@@ -1,6 +1,8 @@
 import { useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { fretX, handReach, tipGap, type HandSize } from '../../theory/fingering'
 import { INST } from '../../theory/instrument'
+import { isInlay } from '../../theory/inlays'
+import { FretInlays } from '../../notation/FretInlays'
 import { NECK_FRETS, type Win } from './fit'
 import s from './Fit.module.css'
 
@@ -61,7 +63,6 @@ const NUT_X = 64
 const END_X = W - 10
 const TOP = 46
 const GAP = 30
-const INLAY = [3, 5, 7, 9, 15, 17, 19, 21]
 const N = NECK_FRETS
 
 /**
@@ -200,15 +201,7 @@ export function HandNeck({ win, onWin, dots, ghosts, target, lefty, lowTop, off,
     >
       {/* the wood */}
       <rect className={s.board} x={Math.min(X(NUT_X), X(END_X))} y={TOP - 14} width={END_X - NUT_X} height={(S - 1) * GAP + 28} rx={4} />
-      {INLAY.map((f) => (
-        <circle key={f} className={s.inlay} cx={X(mid(f))} cy={TOP + ((S - 1) * GAP) / 2} r={5} />
-      ))}
-      {[12, 24].map((f) => (
-        <g key={f}>
-          <circle className={s.inlay} cx={X(mid(f))} cy={TOP + ((S - 1) * GAP) / 2 - GAP} r={5} />
-          <circle className={s.inlay} cx={X(mid(f))} cy={TOP + ((S - 1) * GAP) / 2 + GAP} r={5} />
-        </g>
-      ))}
+      <FretInlays frets={Array.from({ length: N }, (_, i) => i + 1)} x={(f) => X(mid(f))} cy={TOP + ((S - 1) * GAP) / 2} gap={GAP} r={6} />
       {place && <text className={s.openTag} x={X(OPEN_X)} y={TOP - 22} textAnchor="middle">open</text>}
       <line className={s.nut} x1={X(NUT_X)} x2={X(NUT_X)} y1={TOP - 14} y2={bottom + 14} />
       {Array.from({ length: N }, (_, i) => i + 1).map((f) => (
@@ -244,7 +237,7 @@ export function HandNeck({ win, onWin, dots, ghosts, target, lefty, lowTop, off,
         </g>
       ))}
       {Array.from({ length: N }, (_, i) => i + 1).map((f) => (
-        <text key={f} className={`${s.fnum} ${!place && f >= win.from && f <= win.to ? s.fnumOn : ''}`} x={X(mid(f))} y={H - 8} textAnchor="middle">
+        <text key={f} className={`${s.fnum} ${!place && f >= win.from && f <= win.to ? s.fnumOn : isInlay(f) ? s.fnumKey : ''}`} x={X(mid(f))} y={H - 8} textAnchor="middle">
           {f}
         </text>
       ))}

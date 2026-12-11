@@ -3,7 +3,7 @@ import { useMetronome } from '../metronome/useMetronome'
 import styles from './CornerDock.module.css'
 
 /**
- * The tools of the notebook (intervals, metronome, settings) behind one launcher in the bottom-right corner.
+ * The tools of the notebook (intervals, name a chord, metronome, settings) behind one launcher in the bottom-right corner.
  * The launcher is a small pile of sticky notes; it opens a menu card with one row per tool.
  *
  * It opens on a click or tap, and when a mouse rests on it. It closes when a tool is chosen, on a click
@@ -69,7 +69,7 @@ export function CornerDock({ children }: { children: ReactNode }) {
         type="button"
         className={`${styles.launcher} ${live.playing ? styles.playing : ''}`}
         aria-expanded={open}
-        aria-label={open ? 'Close the tools' : `Tools: intervals, metronome, settings${live.playing ? `. Metronome playing at ${S.bpm}` : ''}`}
+        aria-label={open ? 'Close the tools' : `Tools: intervals, name a chord, metronome, settings${live.playing ? `. Metronome playing at ${S.bpm}` : ''}`}
         title="Tools"
         // a mouse arriving on the launcher opens the menu. Only arriving: after a click or Esc closed it,
         // the mouse still resting here must not open it again

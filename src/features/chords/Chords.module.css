@@ -1045,9 +1045,6 @@ small.cardScale {
   stroke: var(--pencil);
   stroke-width: 1.2;
 }
-.spanInlay {
-  fill: var(--pencil-light);
-}
 .spanNum {
   font: 9px var(--font-mono);
   fill: var(--pencil);

@@ -8,7 +8,8 @@
     "build": "tsc && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "check:analysis": "node scripts/check-analysis.mjs"
+    "check:analysis": "node scripts/check-analysis.mjs",
+    "check:naming": "node scripts/check-naming.mjs"
   },
   "devDependencies": {
     "@types/react": "^19.3.0",

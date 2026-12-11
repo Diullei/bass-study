@@ -1,6 +1,8 @@
 import { useLefty, useLowTop } from '../state/prefs'
 import styles from './Fretboard.module.css'
 import { INST } from '../theory/instrument'
+import { isInlay } from '../theory/inlays'
+import { FretInlays } from './FretInlays'
 
 export interface FretDot {
   /** String index, 0 = lowest (B on a 5-string, E on a 4-string). */
@@ -92,7 +94,6 @@ export interface FretboardProps {
 
 const STD: Record<number, string[]> = { 4: ['E', 'A', 'D', 'G'], 5: ['B', 'E', 'A', 'D', 'G'], 6: ['B', 'E', 'A', 'D', 'G', 'C'] }
 const namesFor = (n: number) => (n === INST.names.length ? INST.names : (STD[n] ?? INST.names))
-const INLAY = [3, 5, 7, 9, 15, 17, 19, 21]
 
 /** A hand-drawn bass neck, the highest string on top (as in tab) or, with the notebook's setting, the lowest, with labelled dots. */
 export function Fretboard({ strings, names: namesProp, from = 0, to = 12, dots, muted = [], bands = [], barres = [], hand, lefty: leftyProp, lowTop: lowTopProp, allNumbers = false, onPick, onDot, className }: FretboardProps) {
@@ -125,6 +126,7 @@ export function Fretboard({ strings, names: namesProp, from = 0, to = 12, dots, 
   const inWindow = (f: number) => f === 0 ? from === 0 : f >= first && f <= to
   return (
     <svg className={`${styles.board} score ${className ?? ''}`} viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Fretboard">
+      <FretInlays frets={Array.from({ length: n }, (_, k) => first + k)} x={(f) => X(cx(f))} cy={(top + bottom) / 2} gap={sp} r={5.5} />
       {bands
         .filter((b) => b.str < strings && b.to >= first && b.from <= to)
         .map((b, i) => {
@@ -158,14 +160,9 @@ export function Fretboard({ strings, names: namesProp, from = 0, to = 12, dots, 
       ))}
       {Array.from({ length: n }, (_, k) => first + k).map((f) => (
         <g key={f}>
-          {(allNumbers || INLAY.includes(f) || f === 12) && (
-            <text className={styles.fnum} x={X(cx(f))} y={H - 6} textAnchor="middle">
+          {(allNumbers || isInlay(f)) && (
+            <text className={`${styles.fnum} ${isInlay(f) ? styles.fnumKey : ''}`} x={X(cx(f))} y={H - 6} textAnchor="middle">
               {f}
-            </text>
-          )}
-          {f === 12 && !allNumbers && (
-            <text className={styles.inlay} x={X(cx(f))} y={H - 18} textAnchor="middle">
-              ••
             </text>
           )}
         </g>
